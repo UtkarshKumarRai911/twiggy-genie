@@ -1,6 +1,6 @@
 # Design and walkthrough
 
-Only catalogue search exists today. The planned request path is
+Catalogue search, account routes and sessions exist today. The planned request path is
 
     Genie (React + Node agent) ─┐
                                ├─ /mcp (official TypeScript SDK, Streamable HTTP)

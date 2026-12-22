@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-A food ordering assistant for India AI Open. The current milestone is a TypeScript catalogue library. Run `npm test` with Node 24. No keys or dependencies required.
+A food ordering assistant for India AI Open. Day 1 includes catalogue search, account APIs and PostgreSQL sessions. See the [beginner walkthrough](docs/day-01.md).
 
 ## Try the first request
 
@@ -16,10 +16,23 @@ D2114 costs ₹272. The kitchen needs 12 minutes and travel adds 6 minutes at an
 
 ## Evidence and open work
 
-Five catalogue tests pass. End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
+Five catalogue and four API tests pass locally. End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
 
-Pending work includes accounts, commerce endpoints, cart totals, checkout, MCP, web chat, order simulation, deployment and evaluation. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
+Pending work includes the account UI, commerce endpoints, cart totals, checkout, MCP, web chat, order simulation, deployment and evaluation. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
 
 ## AI usage log
 
-22 Dec 2026 — OpenAI Codex inspected the dataset, drafted the design, implemented catalogue filtering and wrote and ran the initial tests.
+22 Dec 2026 — OpenAI Codex inspected the dataset, drafted the design, implemented catalogue filtering and wrote and ran tests, built the account API, prepared the Neon schema and wrote the walkthrough.
+
+## Local API
+
+Use Node 24. Run `npm ci`, `npm run check` and `npm test`. Tests use temporary PGlite. For the server, copy .env.example to .env and supply a private PostgreSQL DATABASE_URL with TLS for Neon. Run `npm start`. Startup applies schema.sql. Default port is 3000.
+
+```sh
+curl -X POST http://localhost:3000/api/eval/token -H 'Content-Type: application/json' \
+  -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+```
+
+Use the returned token as `Authorization: Bearer <token>` for GET /api/profile, PUT /api/profile (full replacement), POST /api/logout and POST /api/search. Try the search body `{"minSpice":4,"maxPrice":299,"maxMinutes":30}`. Tokens last 24 hours. The MCP endpoint is pending.
+
+POST /api/auth/signup accepts email, password (10–128 characters) and profile in one JSON object. Optional profile.address contains label, lat and lng. POST /api/auth/login takes email and password. Both return a token.
