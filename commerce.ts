@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Express } from "express";
@@ -74,7 +75,12 @@ export async function loadCart(db: Database, user: string) {
     cart: Cart;
     profile: Profile;
     revision: string;
-    preview: any;
+    preview: null | {
+      confirmation_id: string;
+      expires_at: string;
+      second: boolean;
+      summary: ReturnType<typeof price>;
+    };
   };
   async function update(sql: string, value: unknown) {
     const result = await db.query(
@@ -101,13 +107,135 @@ export async function loadCart(db: Database, user: string) {
       await update("cart=$3,preview=NULL", next);
       return summary;
     },
+    async previewOrder() {
+      const summary = price(cart, profile);
+      if (!summary.items.length) throw new CommerceError("Empty cart");
+      const ticket = {
+        confirmation_id: randomUUID(),
+        expires_at: new Date(Date.now() + 300000).toISOString(),
+        second: false,
+        summary,
+      };
+      await update("preview=$3", ticket);
+      return {
+        ...summary,
+        confirmation_id: ticket.confirmation_id,
+        expires_at: ticket.expires_at,
+        requires_second_confirmation: summary.total > 2000,
+      };
+    },
+    async place(input: unknown) {
+      const { confirmation_id } = z
+        .strictObject({ confirmation_id: z.uuid() })
+        .parse(input);
+      if (
+        !preview ||
+        preview.confirmation_id !== confirmation_id ||
+        Date.parse(preview.expires_at) <= Date.now()
+      )
+        throw new CommerceError("Invalid or expired confirmation");
+      const summary = price(cart, profile);
+      if (!isDeepStrictEqual(summary, preview.summary))
+        throw new CommerceError("Review the changed cart");
+      if (summary.total > 2000 && !preview.second) {
+        const ticket = {
+          ...preview,
+          second: true,
+          confirmation_id: randomUUID(),
+        };
+        await update("preview=$3", ticket);
+        return {
+          ...summary,
+          status: "CONFIRM_AGAIN",
+          confirmation_id: ticket.confirmation_id,
+          expires_at: ticket.expires_at,
+        };
+      }
+      // Only the request that consumes this exact preview can insert a receipt.
+      const {
+        rows: [order],
+      } = await db.query(
+        `
+        WITH consumed AS (
+          UPDATE users SET cart='{}',preview=NULL,revision=revision+1
+          WHERE id=$1 AND revision=$2 AND preview->>'confirmation_id'=$3
+            AND (preview->>'expires_at')::timestamptz > clock_timestamp()
+          RETURNING id
+        )
+        INSERT INTO orders(user_id,receipt) SELECT id,$4::jsonb FROM consumed
+        RETURNING id AS order_id,placed_at,receipt`,
+        [
+          user,
+          revision,
+          confirmation_id,
+          JSON.stringify({
+            ...summary,
+            address: profile.address,
+            city: profile.city,
+          }),
+        ],
+      );
+      if (!order)
+        throw new CommerceError("Confirmation expired or already used");
+      return { ...order, status: "PLACED" };
+    },
     async clear() {
       await update("cart=$3,preview=NULL", {});
       return price({}, profile);
     },
   };
 }
+export const stages = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+] as const;
+export function stage(seconds: number) {
+  return stages[Math.min(4, Math.max(0, Math.floor(seconds / 30)))];
+}
+export async function orderFor(
+  db: Database,
+  user: string,
+  id: string,
+  cancel = false,
+) {
+  z.uuid().parse(id);
+  const fields =
+    "id AS order_id,receipt,placed_at,cancelled_at,EXTRACT(EPOCH FROM (clock_timestamp()-placed_at)) AS elapsed";
+  const {
+    rows: [row],
+  } = await db.query(
+    cancel
+      ? `UPDATE orders SET cancelled_at=clock_timestamp() WHERE user_id=$1 AND id=$2 AND cancelled_at IS NULL AND placed_at>clock_timestamp()-interval '60 seconds' RETURNING ${fields}`
+      : `SELECT ${fields} FROM orders WHERE user_id=$1 AND id=$2`,
+    [user, id],
+  );
+  if (!row)
+    throw new CommerceError(
+      cancel ? "Order unavailable for cancellation" : "Order unavailable",
+      cancel ? 409 : 404,
+    );
+  const { elapsed, ...order } = row;
+  return {
+    ...order,
+    status: row.cancelled_at ? "CANCELLED" : stage(Number(elapsed)),
+  };
+}
 export function commerce(app: Express, db: Database) {
+  app.post("/api/orders/preview", async (_, res) =>
+    res.json(await (await loadCart(db, res.locals.user.id)).previewOrder()),
+  );
+  app.post("/api/orders", async (req, res) =>
+    res.json(await (await loadCart(db, res.locals.user.id)).place(req.body)),
+  );
+  app.get("/api/orders/:id", async (req, res) =>
+    res.json(await orderFor(db, res.locals.user.id, req.params.id)),
+  );
+  app.post("/api/orders/:id/cancel", async (req, res) =>
+    res.json(await orderFor(db, res.locals.user.id, req.params.id, true)),
+  );
   app.get("/api/restaurants/:id/menu", (req, res) =>
     res.json(menu(req.params.id, res.locals.user.profile)),
   );

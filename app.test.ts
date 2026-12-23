@@ -124,3 +124,110 @@ test("cart quantity, budget, ownership and removal", async () => {
     .expect(200);
   assert.equal(removed.body.total, 0);
 });
+import { stage } from "./commerce.ts";
+const place = (a: string, id?: string) =>
+  api.post("/api/orders").set("Authorization", a).send({ confirmation_id: id });
+const preview = (a: string) =>
+  api.post("/api/orders/preview").set("Authorization", a);
+async function ready(quantity = 1) {
+  const { body } = await api
+    .post("/api/eval/token")
+    .send({ ...profile, budget: 5000 })
+    .expect(200);
+  const a = "Bearer " + body.token;
+  await api
+    .post("/api/cart")
+    .set("Authorization", a)
+    .send({ dish_id: "D2114", quantity })
+    .expect(200);
+  return { a, id: (await preview(a).expect(200)).body.confirmation_id };
+}
+test("missing, foreign, stale, expired and profile-invalidated tickets cannot place orders", async () => {
+  const { a, id } = await ready();
+  await place(a).expect(400);
+  await place(await fresh(), id).expect(409);
+  await api
+    .put("/api/cart")
+    .set("Authorization", a)
+    .send({ dish_id: "D2114", quantity: 2 })
+    .expect(200);
+  await place(a, id).expect(409);
+  const ticket = (await preview(a)).body;
+  assert.equal(ticket.total, 544);
+  await db.query(
+    "UPDATE users SET preview=preview || jsonb_build_object('expires_at',now()-interval '1 minute') WHERE preview->>'confirmation_id'=$1",
+    [ticket.confirmation_id],
+  );
+  await place(a, ticket.confirmation_id).expect(409);
+  const next = (await preview(a)).body;
+  await api
+    .put("/api/profile")
+    .set("Authorization", a)
+    .send(profile)
+    .expect(200);
+  await place(a, next.confirmation_id).expect(409);
+  await preview(a).expect(409);
+});
+test("one double-click produces one receipt, isolated tracking and cancellation", async () => {
+  const { a, id } = await ready();
+  const results = await Promise.all([place(a, id), place(a, id)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  const order = results.find((r) => r.status === 200)!.body;
+  assert.equal(order.status, "PLACED");
+  assert.equal(order.receipt.total, 272);
+  assert.equal(
+    (await api.get("/api/cart").set("Authorization", a)).body.total,
+    0,
+  );
+  const url = "/api/orders/" + order.order_id;
+  const b = await fresh();
+  await api.get(url).set("Authorization", b).expect(404);
+  await api
+    .post(url + "/cancel")
+    .set("Authorization", b)
+    .expect(409);
+  await api
+    .post(url + "/cancel")
+    .set("Authorization", a)
+    .expect(200);
+  assert.equal(
+    (await api.get(url).set("Authorization", a)).body.status,
+    "CANCELLED",
+  );
+});
+test("large order needs two distinct confirmations", async () => {
+  const { a, id } = await ready(10);
+  const { body } = await place(a, id).expect(200);
+  assert.equal(body.status, "CONFIRM_AGAIN");
+  assert.equal(body.total, 2720);
+  assert.ok(!body.order_id);
+  await place(a, id).expect(409);
+  assert.equal(
+    (await place(a, body.confirmation_id).expect(200)).body.status,
+    "PLACED",
+  );
+});
+test("simulator boundaries and cancellation cutoff", async () => {
+  assert.deepEqual([0, 30, 60, 90, 120, 900].map(stage), [
+    "PLACED",
+    "ACCEPTED",
+    "PREPARING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "DELIVERED",
+  ]);
+  const { a, id } = await ready();
+  const order = (await place(a, id)).body.order_id;
+  await db.query(
+    "UPDATE orders SET placed_at=now()-interval '65 seconds' WHERE id=$1",
+    [order],
+  );
+  assert.equal(
+    (await api.get("/api/orders/" + order).set("Authorization", a)).body.status,
+    "PREPARING",
+  );
+  await api
+    .post("/api/orders/" + order + "/cancel")
+    .set("Authorization", a)
+    .expect(409);
+});
