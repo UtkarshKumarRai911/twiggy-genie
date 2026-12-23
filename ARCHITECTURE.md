@@ -1,6 +1,6 @@
 # Design and walkthrough
 
-Catalogue search, account routes and sessions exist today. The planned request path is
+Catalogue search, accounts, carts and simulated orders are implemented. The planned request path is
 
     Genie (React + Node agent) ─┐
                                ├─ /mcp (official TypeScript SDK, Streamable HTTP)
@@ -13,7 +13,7 @@ Both interfaces will call the same policy checks. POST /api/eval/token creates a
 
 ## Why checkout needs code
 
-Imagine approving one dosa for ₹272 and then changing the quantity to two. The old approval must fail even if the model accidentally sends it again. Store a short-lived, single-use preview tied to user, cart version, profile version and total. At checkout lock the cart, recheck availability, diet, allergens and total, consume the preview and create the order in one transaction. Test expiry, edits, concurrent retries and another user's token. Ask for a second explicit approval above ₹2,000. Never silently raise a budget. A bearer client holding a preview ID can call the tool, so Genie must separately gate the call on an affirmative user turn.
+Imagine approving one dosa for ₹272 and then changing the quantity to two. The old approval must fail even if the model accidentally sends it again. Store a short-lived, single-use preview tied to user, shared cart and profile revision and total. At checkout conditionally update the matching revision, recheck availability, diet, allergens and total, consume the preview and create the order in one transaction. Test expiry, edits, concurrent retries and another user's token. Ask for a second explicit approval above ₹2,000. Never silently raise a budget. A bearer client holding a preview ID can call the tool, so Genie must separately gate the call on an affirmative user turn.
 
 ## When to ask
 
@@ -26,3 +26,7 @@ Imagine approving one dosa for ₹272 and then changing the quantity to two. The
 3. Eight typed MCP tools and integration tests through a real client.
 4. Streaming Genie, cart, tracking and multi-turn tests.
 5. Deploy, run all 40 intents, investigate failures and document measured results. Add Hinglish if core checks pass.
+
+## Storage and concurrency
+
+One users row owns a JSONB cart and one optional preview. Sessions and orders each reference users.id. Profile replacement resets both cart and preview. Every cart or preview write increments revision. A conditional UPDATE and INSERT in one PostgreSQL statement bind successful consumption to one receipt. Orders preserve their destination and prices. Tracking computes stages from placed_at in 30-second intervals unless cancelled_at is set. See the [worked example](docs/day-02.md).
