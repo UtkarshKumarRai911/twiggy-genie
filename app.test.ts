@@ -81,3 +81,46 @@ test("signup, duplicate email, password check, logout and expiry", async () => {
   await db.query("UPDATE sessions SET expires_at=now()");
   await read(other).expect(401);
 });
+test("menu and direct cart writes enforce the same restrictions", async () => {
+  const auth = await fresh();
+  const menu = await api
+    .get("/api/restaurants/R001/menu")
+    .set("Authorization", auth)
+    .expect(200);
+  assert.ok(menu.body.dishes.some((d: any) => d.id === "D0001"));
+  assert.ok(!menu.body.dishes.some((d: any) => d.id === "D0010"));
+  for (const [dish_id, status] of [
+    ["D0002", 422],
+    ["D0010", 422],
+    ["D0301", 409],
+    ["D9999", 404],
+  ] as const) {
+    await api
+      .post("/api/cart")
+      .set("Authorization", auth)
+      .send({ dish_id, quantity: 1 })
+      .expect(status);
+  }
+});
+test("cart quantity, budget, ownership and removal", async () => {
+  const auth = await fresh(),
+    other = await fresh();
+  const line = { dish_id: "D2114", quantity: 1 };
+  const add = () => api.post("/api/cart").set("Authorization", auth).send(line);
+  assert.equal((await add().expect(200)).body.total, 272);
+  await add().expect(422);
+  assert.equal(
+    (await api.get("/api/cart").set("Authorization", other)).body.total,
+    0,
+  );
+  assert.equal(
+    (await api.get("/api/cart").set("Authorization", auth)).body.total,
+    272,
+  );
+  const removed = await api
+    .put("/api/cart")
+    .set("Authorization", auth)
+    .send({ ...line, quantity: 0 })
+    .expect(200);
+  assert.equal(removed.body.total, 0);
+});

@@ -11,3 +11,16 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at timestamptz NOT NULL DEFAULT now() + interval '24 hours'
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+
+-- Day 2
+ALTER TABLE users ADD COLUMN IF NOT EXISTS cart jsonb NOT NULL DEFAULT '{}',
+ ADD COLUMN IF NOT EXISTS revision bigint NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS preview jsonb;
+CREATE TABLE IF NOT EXISTS orders (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ user_id uuid NOT NULL REFERENCES users(id),
+ receipt jsonb NOT NULL,
+ placed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ cancelled_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS orders_owner ON orders(user_id,placed_at DESC);

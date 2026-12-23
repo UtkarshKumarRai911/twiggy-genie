@@ -1,3 +1,4 @@
+import { commerce, CommerceError } from "./commerce.ts";
 import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
@@ -46,7 +47,7 @@ const filters = z.strictObject({
   vegOnly: z.boolean().optional(),
   exclude: z.array(z.string()).optional(),
 });
-type Database = {
+export type Database = {
   query: (sql: string, args?: unknown[]) => Promise<{ rows: any[] }>;
 };
 const digest = (token: string) =>
@@ -151,10 +152,10 @@ export function createApp(db: Database) {
   app.get("/api/profile", (_req, res) => res.json(res.locals.user));
   app.put("/api/profile", async (req, res) => {
     const p = profile.parse(req.body);
-    await db.query("UPDATE users SET profile=$1 WHERE id=$2", [
-      JSON.stringify(p),
-      res.locals.user.id,
-    ]);
+    await db.query(
+      "UPDATE users SET profile=$1,cart='{}',preview=NULL,revision=revision+1 WHERE id=$2",
+      [JSON.stringify(p), res.locals.user.id],
+    );
     res.json(p);
   });
   app.post("/api/logout", async (_req, res) => {
@@ -166,7 +167,12 @@ export function createApp(db: Database) {
   app.post("/api/search", (req, res) =>
     res.json(search(res.locals.user.profile, filters.parse(req.body))),
   );
+  commerce(app, db);
   const handle: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (err instanceof CommerceError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
     if (err instanceof z.ZodError) {
       res.status(400).json({ fields: err.issues.map((i) => i.path) });
       return;

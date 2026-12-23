@@ -3,7 +3,7 @@ import restaurants from "./data/restaurants.json" with { type: "json" };
 
 type Dish = (typeof dishes)[number];
 type Point = { lat: number; lng: number };
-type Profile = {
+export type Profile = {
   city: string;
   address: Point;
   diet: "veg" | "jain" | "eggetarian" | "nonveg";
@@ -47,7 +47,7 @@ export function compatible(d: Dish, profile: Profile, extra: string[] = []) {
   );
 }
 
-function travelMinutes(a: Point, b: Point) {
+export function travelMinutes(a: Point, b: Point) {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((a.lat - b.lat) * rad) / 2) ** 2 +
