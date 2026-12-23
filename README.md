@@ -18,7 +18,7 @@ D2114 costs ₹272. The kitchen needs 12 minutes and travel adds 6 minutes at an
 
 Five catalogue and ten API tests pass locally. End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
 
-Pending work includes the account UI, MCP, web chat, order simulation, deployment and evaluation. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
+Pending work includes the account UI, MCP, web chat, live tracking updates, deployment and evaluation. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
 
 ## AI usage log
 
