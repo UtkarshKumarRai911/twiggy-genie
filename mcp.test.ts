@@ -8,7 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { Pool } from "pg";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { createApp } from "./app.ts";
+import { createApp, type Database } from "./app.ts";
 
 // Optional real PostgreSQL run uses a unique schema, never public tables.
 const schema = "twiggy_test_" + randomUUID().replaceAll("-", "");
@@ -243,4 +243,50 @@ test("₹2000 boundary and single-use second confirmation under contention", asy
       "PLACED",
     );
   }
+});
+
+test("an edit racing checkout cannot change the approved receipt or recreate the spent cart", async () => {
+  const { raw, call } = await connect(1000);
+  await call("add_to_cart", line);
+  const ticket = await call("preview_order");
+  const [edit, checkout] = await Promise.all([
+    raw("add_to_cart", { ...line, expected_revision: ticket.revision }),
+    raw("place_order", { confirmation_id: ticket.confirmation_id }),
+  ]);
+  assert.notEqual(!!edit.isError, !!checkout.isError);
+  const current = await call("view_cart");
+  if (edit.isError) {
+    assert.equal(current.total, 0);
+    assert.equal((checkout.structuredContent as any).result.receipt.total, 272);
+  } else assert.equal(current.total, 544);
+  assert.ok(
+    (await raw("place_order", { confirmation_id: ticket.confirmation_id }))
+      .isError,
+  );
+});
+test("a new preview replaces the old one and the second approval cannot extend expiry", async () => {
+  const { call, raw } = await connect(5000);
+  await call("add_to_cart", { ...line, quantity: 10 });
+  const old = await call("preview_order");
+  const current = await call("preview_order", {
+    expected_revision: old.revision,
+  });
+  assert.ok(
+    (await raw("place_order", { confirmation_id: old.confirmation_id }))
+      .isError,
+  );
+  const { result } = await call("place_order", {
+    confirmation_id: current.confirmation_id,
+  });
+  assert.equal(result.expires_at, current.expires_at);
+  const store: Database = db;
+  await store.query(
+    "UPDATE users SET preview=preview || jsonb_build_object('expires_at',now()-interval '1 second') WHERE preview->>'confirmation_id'=$1",
+    [result.confirmation_id],
+  );
+  assert.ok(
+    (await raw("place_order", { confirmation_id: result.confirmation_id }))
+      .isError,
+  );
+  assert.equal((await call("view_cart")).total, 2720);
 });

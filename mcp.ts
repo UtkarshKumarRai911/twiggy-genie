@@ -32,7 +32,7 @@ const revision = z.string().regex(/^\d+$/);
 const expected_revision = revision
   .optional()
   .describe(
-    "Pass the revision from view_cart or the last edit to reject stale writes. Refresh after conflicts.",
+    "Pass the latest cart or preview revision to reject stale writes. Refresh after conflicts.",
   );
 const summary = z.strictObject({
   restaurant_id: z.union([restaurantId, z.literal("")]),
@@ -54,6 +54,7 @@ const confirmation = {
 };
 const preview = summary.extend({
   ...confirmation,
+  revision,
   requires_second_confirmation: z.boolean(),
 });
 const order = z.strictObject({
@@ -65,6 +66,7 @@ const order = z.strictObject({
 });
 const again = summary.extend({
   ...confirmation,
+  revision,
   status: z.literal("CONFIRM_AGAIN"),
 });
 // MCP tool schemas require an object root. The nested union keeps the two

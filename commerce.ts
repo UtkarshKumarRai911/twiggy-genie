@@ -133,9 +133,10 @@ export async function loadCart(
         second: false,
         summary,
       };
-      await update("preview=$3", ticket);
+      const nextRevision = await update("preview=$3", ticket);
       return {
         ...summary,
+        revision: nextRevision,
         confirmation_id: ticket.confirmation_id,
         expires_at: ticket.expires_at,
         requires_second_confirmation: summary.total > 2000,
@@ -160,10 +161,11 @@ export async function loadCart(
           second: true,
           confirmation_id: randomUUID(),
         };
-        await update("preview=$3", ticket, true);
+        const nextRevision = await update("preview=$3", ticket, true);
         return {
           ...summary,
           status: "CONFIRM_AGAIN",
+          revision: nextRevision,
           confirmation_id: ticket.confirmation_id,
           expires_at: ticket.expires_at,
         };
