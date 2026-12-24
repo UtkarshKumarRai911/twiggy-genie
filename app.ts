@@ -1,3 +1,4 @@
+import { mcp } from "./mcp.ts";
 import { commerce, CommerceError } from "./commerce.ts";
 import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -127,12 +128,12 @@ export function createApp(db: Database) {
     }
     res.json(await issue(user.id));
   });
-  app.use("/api", async (req, res, next) => {
+  app.use(["/api", "/mcp"], async (req, res, next) => {
     const token = /^Bearer ([a-f0-9]{64})$/i.exec(
       req.get("authorization") ?? "",
     )?.[1];
     if (!token) {
-      res.sendStatus(401);
+      res.set("WWW-Authenticate", "Bearer").sendStatus(401);
       return;
     }
     const {
@@ -142,13 +143,14 @@ export function createApp(db: Database) {
       [digest(token)],
     );
     if (!user) {
-      res.sendStatus(401);
+      res.set("WWW-Authenticate", "Bearer").sendStatus(401);
       return;
     }
     res.locals.user = user;
     res.locals.hash = digest(token);
     next();
   });
+  app.all("/mcp", mcp(db));
   app.get("/api/profile", (_req, res) => res.json(res.locals.user));
   app.put("/api/profile", async (req, res) => {
     const p = profile.parse(req.body);
