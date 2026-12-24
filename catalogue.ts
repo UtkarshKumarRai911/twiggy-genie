@@ -70,7 +70,7 @@ export function search(profile: Profile, f: Filters = {}) {
       if (
         r.rating < (f.minRating ?? 0) ||
         d.price > limit ||
-        d.spice_level < (f.minSpice ?? 1)
+        d.spice_level < (f.minSpice ?? 0)
       )
         return [];
       if (

@@ -90,8 +90,8 @@ const searchInput = z.strictObject({
     .optional()
     .describe("Inclusive rupee limit per dish"),
   max_eta_minutes: z.int().positive().optional(),
-  min_spice: z.int().min(1).max(5).optional(),
-  max_spice: z.int().min(1).max(5).optional(),
+  min_spice: z.int().min(0).max(5).optional(),
+  max_spice: z.int().min(0).max(5).optional(),
   veg_only: z.boolean().optional(),
   jain_only: z.boolean().optional(),
   exclude_allergens: z.array(z.string().min(1).max(50)).max(30).optional(),

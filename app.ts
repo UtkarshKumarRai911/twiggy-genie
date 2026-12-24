@@ -44,7 +44,7 @@ const filters = z.strictObject({
   minRating: z.number().min(0).max(5).optional(),
   maxPrice: z.int().positive().optional(),
   maxMinutes: z.int().positive().optional(),
-  minSpice: z.int().min(1).max(5).optional(),
+  minSpice: z.int().min(0).max(5).optional(),
   vegOnly: z.boolean().optional(),
   exclude: z.array(z.string()).optional(),
 });
