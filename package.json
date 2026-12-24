@@ -9,7 +9,8 @@
     "test": "node --test *.test.ts",
     "start": "node --env-file-if-exists=.env server.ts",
     "check": "tsc",
-    "demo": "node demo.ts"
+    "demo": "node demo.ts",
+    "demo:mcp": "node mcp-demo.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

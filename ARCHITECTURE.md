@@ -1,6 +1,6 @@
 # Design and walkthrough
 
-Catalogue search, accounts, carts and simulated orders are implemented. The planned request path is
+Catalogue search, accounts, carts, simulated orders and MCP are implemented. Genie is planned.
 
     Genie (React + Node agent) ─┐
                                ├─ /mcp (official TypeScript SDK, Streamable HTTP)
@@ -9,7 +9,7 @@ Catalogue search, accounts, carts and simulated orders are implemented. The plan
                                       ↓
                                PostgreSQL + catalogue
 
-Both interfaces will call the same policy checks. POST /api/eval/token creates a fresh user. Derive ownership from the authenticated session. Never accept a caller-supplied owner. Keep raw restaurant descriptions outside model context.
+Both interfaces call the same policy checks. POST /api/eval/token creates a fresh user. Derive ownership from the authenticated session. Never accept a caller-supplied owner. Keep raw restaurant descriptions outside model context.
 
 ## Why checkout needs code
 
@@ -30,3 +30,9 @@ Imagine approving one dosa for ₹272 and then changing the quantity to two. The
 ## Storage and concurrency
 
 One users row owns a JSONB cart and one optional preview. Sessions and orders each reference users.id. Profile replacement resets both cart and preview. Every cart or preview write increments revision. A conditional UPDATE and INSERT in one PostgreSQL statement bind successful consumption to one receipt. Orders preserve their destination and prices. Tracking computes stages from placed_at in 30-second intervals unless cancelled_at is set. See the [worked example](docs/day-02.md).
+
+## MCP request lifetime
+
+The Express middleware authenticates REST and MCP requests using the same session table. Each POST /mcp constructs an SDK server and a stateless Streamable HTTP transport scoped to that authenticated user. Closing the response disposes the server. This adds per-request setup cost and avoids shared client identity or process-local session routing. The SDK validates declared input and output schemas. Domain errors become tool errors. A receipt projection excludes the address. The search and menu projections omit descriptions.
+
+Clients can carry expected_revision from a cart or preview response into an edit or new preview. The application rejects already-stale versions and PostgreSQL handles concurrent writes using the same revision in its WHERE clause. Ordinary unversioned increments do not provide retry protection. Consent remains a client responsibility. The server checks a preview belongs to the caller and is timely, unchanged and single-use.
