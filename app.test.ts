@@ -231,3 +231,18 @@ test("simulator boundaries and cancellation cutoff", async () => {
     .set("Authorization", a)
     .expect(409);
 });
+
+import { loadCart } from "./commerce.ts";
+test("a delayed add using an old revision cannot double the quantity", async () => {
+  const a = await fresh();
+  const user = (await read(a)).body.id;
+  const initial = (await loadCart(db, user)).view();
+  const line = { dish_id: "D2114", quantity: 1 };
+  const updated = await (
+    await loadCart(db, user, initial.revision)
+  ).edit(line, true);
+  assert.notEqual(updated.revision, initial.revision);
+  await assert.rejects(loadCart(db, user, initial.revision), /Stale cart/);
+  const cart = await loadCart(db, user, updated.revision);
+  assert.equal(cart.view().items[0].quantity, 1);
+});

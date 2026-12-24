@@ -64,7 +64,11 @@ const change = z.strictObject({
   dish_id: z.string().regex(/^D\d{4}$/),
   quantity: z.int().min(0).max(100),
 });
-export async function loadCart(db: Database, user: string) {
+export async function loadCart(
+  db: Database,
+  user: string,
+  expectedRevision?: string,
+) {
   const {
     rows: [state],
   } = await db.query(
@@ -82,18 +86,31 @@ export async function loadCart(db: Database, user: string) {
       summary: ReturnType<typeof price>;
     };
   };
-  async function update(sql: string, value: unknown) {
+  if (expectedRevision !== undefined && expectedRevision !== String(revision))
+    throw new CommerceError(
+      "Stale cart revision. View the cart before retrying.",
+    );
+  async function update(
+    sql: string,
+    value: unknown,
+    requireLivePreview = false,
+  ) {
     const result = await db.query(
       "UPDATE users SET " +
         sql +
-        ",revision=revision+1 WHERE id=$1 AND revision=$2 RETURNING id",
+        ",revision=revision+1 WHERE id=$1 AND revision=$2" +
+        (requireLivePreview
+          ? " AND (preview->>'expires_at')::timestamptz > clock_timestamp()"
+          : "") +
+        " RETURNING revision",
       [user, revision, JSON.stringify(value)],
     );
     if (!result.rows.length)
       throw new CommerceError("Cart changed. Refresh and try again.");
+    return String(result.rows[0].revision);
   }
   return {
-    view: () => price(cart, profile),
+    view: () => ({ ...price(cart, profile), revision: String(revision) }),
     async edit(input: unknown, add = false) {
       const { dish_id, quantity } = change.parse(input);
       if (add && !quantity)
@@ -104,8 +121,8 @@ export async function loadCart(db: Database, user: string) {
       if (next[dish_id] > 100)
         throw new CommerceError("Maximum quantity is 100", 422);
       const summary = price(next, profile);
-      await update("cart=$3,preview=NULL", next);
-      return summary;
+      const revision = await update("cart=$3,preview=NULL", next);
+      return { ...summary, revision };
     },
     async previewOrder() {
       const summary = price(cart, profile);
@@ -143,7 +160,7 @@ export async function loadCart(db: Database, user: string) {
           second: true,
           confirmation_id: randomUUID(),
         };
-        await update("preview=$3", ticket);
+        await update("preview=$3", ticket, true);
         return {
           ...summary,
           status: "CONFIRM_AGAIN",
