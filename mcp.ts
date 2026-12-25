@@ -160,7 +160,7 @@ const write = {
   destructiveHint: true,
   idempotentHint: false,
 };
-function toolsFor(db: Database, user: { id: string; profile: Profile }) {
+export function toolsFor(db: Database, user: { id: string; profile: Profile }) {
   const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
   const load = (expected?: string) => loadCart(db, user.id, expected);
   server.registerTool(
@@ -205,16 +205,28 @@ function toolsFor(db: Database, user: { id: string; profile: Profile }) {
         dish_id: dishId,
         quantity: z.int().min(0).max(100).optional(),
         mode: z.enum(["add", "set"]).optional(),
+        replace_dish_id: dishId
+          .optional()
+          .describe(
+            "Atomically remove this existing line while adding its replacement.",
+          ),
         expected_revision,
       }),
       outputSchema: cart,
       annotations: write,
     },
-    ({ dish_id, quantity = 1, mode = "add", expected_revision }) =>
+    ({
+      dish_id,
+      quantity = 1,
+      mode = "add",
+      expected_revision,
+      replace_dish_id,
+    }) =>
       respond(async () =>
         (await load(expected_revision)).edit(
           { dish_id, quantity },
           mode === "add",
+          replace_dish_id,
         ),
       ),
   );

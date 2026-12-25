@@ -24,3 +24,8 @@ CREATE TABLE IF NOT EXISTS orders (
  cancelled_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS orders_owner ON orders(user_id,placed_at DESC);
+
+-- Day 4: conversations are scoped to a login, not shared across devices.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS genie jsonb NOT NULL DEFAULT '{}',
+ ADD COLUMN IF NOT EXISTS turn_id uuid,
+ ADD COLUMN IF NOT EXISTS busy_until timestamptz;

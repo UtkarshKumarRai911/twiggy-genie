@@ -1,3 +1,4 @@
+import { genie } from "./genie.ts";
 import { mcp } from "./mcp.ts";
 import { commerce, CommerceError } from "./commerce.ts";
 import express, { type ErrorRequestHandler } from "express";
@@ -170,6 +171,7 @@ export function createApp(db: Database) {
     res.json(search(res.locals.user.profile, filters.parse(req.body))),
   );
   commerce(app, db);
+  genie(app, db);
   const handle: ErrorRequestHandler = (err, _req, res, _next) => {
     if (err instanceof CommerceError) {
       res.status(err.status).json({ error: err.message });

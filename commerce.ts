@@ -111,11 +111,18 @@ export async function loadCart(
   }
   return {
     view: () => ({ ...price(cart, profile), revision: String(revision) }),
-    async edit(input: unknown, add = false) {
+    async edit(input: unknown, add = false, replace?: string) {
       const { dish_id, quantity } = change.parse(input);
       if (add && !quantity)
         throw new CommerceError("Positive quantity required", 400);
       const next = { ...cart };
+      if (replace) {
+        if (!next[replace] || replace === dish_id || !quantity)
+          throw new CommerceError(
+            "Choose an existing item and a different replacement",
+          );
+        delete next[replace];
+      }
       if (quantity) next[dish_id] = quantity + (add ? (cart[dish_id] ?? 0) : 0);
       else delete next[dish_id];
       if (next[dish_id] > 100)
