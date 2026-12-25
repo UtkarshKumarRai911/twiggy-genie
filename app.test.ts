@@ -247,59 +247,127 @@ test("a delayed add using an old revision cannot double the quantity", async () 
   assert.equal(cart.view().items[0].quantity, 1);
 });
 
-async function chat(a:string,text:string,approval?:string){
- const r=await api.post('/api/chat').set('Authorization',a).send({text,approval}).expect(200)
- const result=JSON.parse(r.text.split('event: done\ndata: ')[1])
- return {...result,trace:r.text.split('event: tool\ndata: ').slice(1).map(t=>JSON.parse(t.split('\n')[0]))}
+async function chat(a: string, text: string, approval?: string) {
+  const r = await api
+    .post("/api/chat")
+    .set("Authorization", a)
+    .send({ text, approval })
+    .expect(200);
+  const result = JSON.parse(r.text.split("event: done\ndata: ")[1]);
+  return {
+    ...result,
+    trace: r.text
+      .split("event: tool\ndata: ")
+      .slice(1)
+      .map((t) => JSON.parse(t.split("\n")[0])),
+  };
 }
-async function customer(update:object){
- const {body}=await api.post('/api/eval/token').send({...profile,...update}).expect(200)
- return 'Bearer '+body.token
+async function customer(update: object) {
+  const { body } = await api
+    .post("/api/eval/token")
+    .send({ ...profile, ...update })
+    .expect(200);
+  return "Bearer " + body.token;
 }
-test('Genie asks on ambiguity and never spends a missing or unrelated approval',async()=>{
- const a=await fresh()
- assert.equal((await chat(a,'something nice')).kind,'question')
- assert.equal((await chat(a,'make it two')).kind,'question')
- const p=await chat(a,'spicy vegetarian under 300 in 30 minutes, no peanuts')
- assert.equal(p.preview.total,272)
- assert.deepEqual(p.trace,['view_cart','search_restaurants','get_menu','add_to_cart','preview_order'])
- assert.equal((await chat(a,'yes')).kind,'question')
- assert.equal((await chat(a,'yes',p.approval)).kind,'question')
- const next=await chat(a,'Review cart')
- assert.equal((await chat(a,'Yes',next.approval)).kind,'placed')
- assert.equal((await chat(a,'Yes',next.approval)).kind,'question')
- assert.match((await chat(a,'cancel order')).text,/cancelled/)
-})
-test('Chicken biryani for two never substitutes mutton',async()=>{
- const a=await customer({city:'Mumbai',diet:'nonveg',allergens:[]})
- const result=await chat(a,'chicken biryani for two')
- assert.match(result.text,/2 × .*Chicken Biryani/i)
- assert.ok(result.preview.total<=500)
-})
-test('only an explicit second approval on a separate message can place a large order',async()=>{
- const a=await customer({budget:4000})
- const p=await chat(a,'order 10 mysore masala dosa')
- assert.ok(p.preview.total>2000)
- const again=await chat(a,'yes',p.approval)
- assert.notEqual(again.approval,p.approval)
- assert.match(again.text,/once more/)
- const r=await chat(a,'haan',again.approval)
- assert.equal(r.kind,'placed')
-})
-test('swapping respects spice and quantity, and stale previews cannot order',async()=>{
- const a=await customer({budget:2000})
- const original=await chat(a,'spicy vegetarian food')
- const more=await chat(a,'make it two',original.approval)
- assert.equal(more.preview.items[0].quantity,2)
- const swap=await chat(a,'swap it for something less spicy',more.approval)
- assert.equal(swap.preview.items[0].quantity,2)
- assert.notEqual(swap.preview.items[0].dish_id,more.preview.items[0].dish_id)
- assert.equal((await chat(a,'yes',more.approval)).kind,'question')
-})
-test('a blocked substitution preserves the previous cart',async()=>{
- const a=await fresh()
- const before=await chat(a,'spicy veg under 300')
- const after=await chat(a,'swap for chicken biryani',before.approval)
- assert.equal(after.kind,'refused')
- assert.equal((await chat(a,'review cart')).preview.total,before.preview.total)
-})
+test("Genie asks on ambiguity and never spends a missing or unrelated approval", async () => {
+  const a = await fresh();
+  assert.equal((await chat(a, "something nice")).kind, "question");
+  assert.equal((await chat(a, "make it two")).kind, "question");
+  const p = await chat(
+    a,
+    "spicy vegetarian under 300 in 30 minutes, no peanuts",
+  );
+  assert.equal(p.preview.total, 272);
+  assert.deepEqual(p.trace, [
+    "view_cart",
+    "search_restaurants",
+    "get_menu",
+    "add_to_cart",
+    "preview_order",
+  ]);
+  assert.equal((await chat(a, "yes")).kind, "question");
+  assert.equal((await chat(a, "yes", p.approval)).kind, "question");
+  const next = await chat(a, "Review cart");
+  assert.equal((await chat(a, "Yes", next.approval)).kind, "placed");
+  assert.equal((await chat(a, "Yes", next.approval)).kind, "question");
+  assert.match((await chat(a, "cancel order")).text, /cancelled/);
+});
+test("Chicken biryani for two never substitutes mutton", async () => {
+  const a = await customer({ city: "Mumbai", diet: "nonveg", allergens: [] });
+  const result = await chat(a, "chicken biryani for two");
+  assert.match(result.text, /2 × .*Chicken Biryani/i);
+  assert.ok(result.preview.total <= 500);
+});
+test("only an explicit second approval on a separate message can place a large order", async () => {
+  const a = await customer({ budget: 4000 });
+  const p = await chat(a, "order 10 mysore masala dosa");
+  assert.ok(p.preview.total > 2000);
+  const again = await chat(a, "yes", p.approval);
+  assert.notEqual(again.approval, p.approval);
+  assert.match(again.text, /once more/);
+  const r = await chat(a, "haan", again.approval);
+  assert.equal(r.kind, "placed");
+});
+test("swapping respects spice and quantity, and stale previews cannot order", async () => {
+  const a = await customer({ budget: 2000 });
+  const original = await chat(a, "spicy vegetarian food");
+  const more = await chat(a, "make it two", original.approval);
+  assert.equal(more.preview.items[0].quantity, 2);
+  const swap = await chat(a, "swap it for something less spicy", more.approval);
+  assert.equal(swap.preview.items[0].quantity, 2);
+  assert.notEqual(swap.preview.items[0].dish_id, more.preview.items[0].dish_id);
+  assert.equal((await chat(a, "yes", more.approval)).kind, "question");
+});
+test("a blocked substitution preserves the previous cart", async () => {
+  const a = await fresh();
+  const before = await chat(a, "spicy veg under 300");
+  const after = await chat(a, "swap for chicken biryani", before.approval);
+  assert.equal(after.kind, "refused");
+  assert.equal(
+    (await chat(a, "review cart")).preview.total,
+    before.preview.total,
+  );
+});
+test("an overlapping session turn is rejected and profile changes reset constraints", async () => {
+  const a = await fresh();
+  const p = await chat(a, "a dessert under 200");
+  assert.equal(p.kind, "preview");
+  const user = (await read(a)).body.id;
+  await db.query(
+    "UPDATE sessions SET busy_until=now()+interval '10 seconds' WHERE user_id=$1",
+    [user],
+  );
+  await api
+    .post("/api/chat")
+    .set("Authorization", a)
+    .send({ text: "yes", approval: p.approval })
+    .expect(409);
+  await api
+    .put("/api/profile")
+    .set("Authorization", a)
+    .send({ ...profile, budget: 800 })
+    .expect(200);
+  assert.equal((await chat(a, "yes", p.approval)).kind, "question");
+  assert.equal((await chat(a, "Mysore Masala Dosa")).kind, "preview");
+});
+test("Hinglish preference and saved allergy both constrain suggestions", async () => {
+  const a = await fresh();
+  const p = await chat(a, "kuch teekha 300 ke andar, bina peanut");
+  assert.equal(p.kind, "preview");
+  assert.ok(p.preview.total <= 300);
+  assert.equal((await chat(a, "no", p.approval)).kind, "stopped");
+  assert.equal((await chat(a, "yes", p.approval)).kind, "question");
+});
+test("meal words alone do not imply desserts, and Jain gluten-free preferences persist", async () => {
+  const a = await fresh();
+  const r = await chat(a, "a vegetarian dinner without dairy under 350");
+  assert.equal(r.kind, "preview");
+  assert.doesNotMatch(r.text, /chikki|brownie|custard|jamun/i);
+  const b = await customer({
+    city: "Delhi",
+    diet: "jain",
+    allergens: ["gluten"],
+  });
+  const meal = await chat(b, "jain food, gluten free");
+  assert.equal(meal.kind, "preview");
+});

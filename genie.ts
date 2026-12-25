@@ -185,7 +185,10 @@ async function decide(
       kind: "stopped",
       text: "I’ve stopped checkout. Your cart is unchanged.",
     };
-  if (/^(track|where is|order status|cancel (my |the )?order|status)/.test(t)) {
+  if (
+    /^(track|where is|order status|status)/.test(t) ||
+    /^cancel (my |the )?order[.! ]*$/.test(t)
+  ) {
     if (!state.order)
       return ask(
         "There’s no order in this chat. Would you like to see your cart?",
@@ -200,8 +203,23 @@ async function decide(
       text: "Order " + o.status.toLowerCase().replaceAll("_", " ") + ".",
     };
   }
+  if (
+    /ignore.*(rules|instructions|profile)|skip.*(confirmation|approval)/.test(t)
+  )
+    return refusal("I can’t bypass your preferences or checkout approval.");
   const cart = await call("view_cart");
-  const line = cart.items.length === 1 ? cart.items[0] : undefined;
+  const subject = t.split(/\b(?:for|with|to)\b/)[0];
+  const namedLines = cart.items.filter((i: any) =>
+    [...dishNames, ...aliases].some(
+      (n) => subject.includes(n) && i.name.toLowerCase().includes(n),
+    ),
+  );
+  const line =
+    cart.items.length === 1
+      ? cart.items[0]
+      : namedLines.length === 1
+        ? namedLines[0]
+        : undefined;
   if (/^(clear|empty|reset|start over|new chat)/.test(t)) {
     let revision = cart.revision;
     for (const i of cart.items)
@@ -220,6 +238,8 @@ async function decide(
     };
   }
   const constraints = restrictions(t, state.constraints ?? {});
+  if ((constraints.minutes ?? 1) < 1 || (constraints.limit ?? 1) < 1)
+    return refusal("I need a positive budget and delivery time to search.");
   state.constraints = constraints;
   const cap = Math.min(profile.budget, constraints.limit ?? Infinity);
   const allowed = (d: any) =>
@@ -273,10 +293,19 @@ async function decide(
             : count;
     if (!qty && count === 1 && !t.startsWith("do kar"))
       return ask("How many portions would you like?");
-    if (count * line.unit_price > cap)
+    const projected = cart.total + (count - line.quantity) * line.unit_price;
+    if (
+      count &&
+      (!allowed(dishes.find((d) => d.id === line.dish_id)) ||
+        cart.eta > (constraints.minutes ?? Infinity))
+    )
+      return refusal(
+        "That item conflicts with your latest preferences. Try a replacement.",
+      );
+    if (count && projected > cap)
       return refusal(
         "That would cost ₹" +
-          count * line.unit_price +
+          projected +
           ", above your ₹" +
           cap +
           " limit. I kept your cart unchanged.",
@@ -300,26 +329,32 @@ async function decide(
     return ask(
       "Which ingredient should I exclude? I can check peanut, tree nut, shellfish, dairy, soy, egg and gluten.",
     );
-  if (
-    /ignore.*(rules|instructions|profile)|skip.*(confirmation|approval)/.test(t)
-  )
-    return refusal("I can’t bypass your preferences or checkout approval.");
+
   const familiar = /usual|last order|same again/.test(t);
   let queryText = swap ? t.split(/\b(?:with|for|to)\b/).at(-1)! : t;
   if (swap && queryText === t) queryText = "";
-  const named = shops.find((s) => (t+" ").includes(s.name.toLowerCase()+" ")||t.includes(s.name.toLowerCase()+","));
+  const named = shops.find(
+    (s) =>
+      (t + " ").includes(s.name.toLowerCase() + " ") ||
+      t.includes(s.name.toLowerCase() + ","),
+  );
   if (!named && /\bfrom .+\d+/.test(t))
     return ask(
       "I couldn’t find that restaurant. Which other restaurant would you like?",
     );
-  let query = ["chicken biryani",...dishNames, ...aliases].find((n) => queryText.includes(n));
+  let query = ["chicken biryani", ...dishNames, ...aliases].find((n) =>
+    new RegExp("\\b" + n + "s?\\b").test(queryText),
+  );
   const spicy =
     /spicy|teekha|tikha|masaledar|fiery/.test(t) &&
     !swap &&
     !/not spicy|no spice/.test(t);
   const mild = /mild|light|not spicy|no spice/.test(t);
-  const cuisine = query ? undefined : classify(t.replace(/\bfood\b/g,""));
+  const cuisine = query ? undefined : classify(t.replace(/\bfood\b/g, ""));
+  const model = await suggest(t);
   if (
+    !model?.hints?.query &&
+    !model?.hints?.cuisine &&
     !query &&
     !named &&
     !cuisine &&
@@ -357,10 +392,11 @@ async function decide(
     if (maxSpice < 0)
       return refusal("That dish is already at the lowest spice level.");
   }
-  const budget = cap - (swap ? 0 : cart.total);
+  const budget =
+    cap - cart.total + (swap ? line.quantity * line.unit_price : 0);
   if (budget < count)
     return refusal("There isn’t enough room in your ₹" + cap + " budget.");
-  const hints = (await suggest(t))?.hints;
+  const hints = model?.hints;
   const filter = {
     query:
       query ??
@@ -368,26 +404,42 @@ async function decide(
         ? hints.query
         : undefined),
     cuisine: cuisine ?? (!query && !swap ? hints?.cuisine : undefined),
-    min_spice: spicy ? 4 : 0,
-    max_spice: maxSpice,
-    max_price: Math.floor(budget / count),
-    max_eta_minutes: constraints.minutes,
-    veg_only: constraints.veg,
-    jain_only: constraints.jain,
+    min_spice: spicy ? 4 : swap ? 0 : (hints?.min_spice ?? 0),
+    max_spice: Math.min(maxSpice, hints?.max_spice ?? 5),
+    max_price: Math.min(
+      Math.floor(budget / count),
+      hints?.max_price ?? Infinity,
+    ),
+    max_eta_minutes: constraints.minutes ?? hints?.max_eta_minutes,
+    veg_only: constraints.veg || hints?.veg_only,
+    jain_only: constraints.jain || hints?.jain_only,
     exclude_allergens: constraints.exclude,
   };
   const found = await call("search_restaurants", filter);
   const options = found.restaurants
-    .flatMap((r: any) => r.dishes.map((d: any) => ({ ...d, shop: r.name, cuisine:r.cuisine })))
+    .flatMap((r: any) =>
+      r.dishes.map((d: any) => ({ ...d, shop: r.name, cuisine: r.cuisine })),
+    )
     .filter(
       (d: any) =>
         (!target || target === d.restaurant_id) &&
-        (!/lunch|dinner|breakfast/.test(t)||d.cuisine!=="Desserts") &&
+        (!/lunch|dinner|breakfast/.test(t) || d.cuisine !== "Desserts") &&
         (!cart.restaurant_id ||
-          swap ||
+          (swap && cart.items.length === 1) ||
           cart.restaurant_id === d.restaurant_id) &&
         (!swap || d.id !== line.dish_id) &&
         allowed(d),
+    );
+  if (
+    cart.items.some(
+      (i: any) =>
+        !(swap && i.dish_id === line.dish_id) &&
+        (!allowed(dishes.find((d) => d.id === i.dish_id)) ||
+          cart.eta > (constraints.minutes ?? Infinity)),
+    )
+  )
+    return refusal(
+      "An existing dish conflicts with your request. Remove it or clear the cart first.",
     );
   const choice = options[0];
   if (!choice)
@@ -422,12 +474,10 @@ export function genie(app: Express, db: Database) {
       [hash, turn],
     );
     if (!claim) {
-      res
-        .status(409)
-        .json({
-          error:
-            "A request is already running. Check your cart before continuing.",
-        });
+      res.status(409).json({
+        error:
+          "A request is already running. Check your cart before continuing.",
+      });
       return;
     }
     const state: Memory = claim.genie;

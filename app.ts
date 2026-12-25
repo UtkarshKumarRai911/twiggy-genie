@@ -156,7 +156,7 @@ export function createApp(db: Database) {
   app.put("/api/profile", async (req, res) => {
     const p = profile.parse(req.body);
     await db.query(
-      "UPDATE users SET profile=$1,cart='{}',preview=NULL,revision=revision+1 WHERE id=$2",
+      "WITH changed AS (UPDATE users SET profile=$1,cart='{}',preview=NULL,revision=revision+1 WHERE id=$2 RETURNING id) UPDATE sessions SET genie=genie-'constraints'-'pending', turn_id=NULL,busy_until=NULL WHERE user_id IN (SELECT id FROM changed)",
       [JSON.stringify(p), res.locals.user.id],
     );
     res.json(p);

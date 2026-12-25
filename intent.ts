@@ -2,9 +2,9 @@
 // category. No model is given the ability to confirm or cancel an order.
 const training = {
   Desserts:
-    "sweet sweets treat dessert desserts chocolate brownie sugar mithai meetha kuch meetha after dinner sweet craving pudding icecream cake",
+    "sweet sweets treat dessert desserts chocolate brownie sugar mithai meetha meetha sweet pudding icecream cake",
   Healthy:
-    "healthy fitness protein nutritious fresh salad greens diet workout healthy lunch low calorie",
+    "healthy fitness protein nutritious fresh salad greens diet workout healthy low calorie",
   Chinese:
     "chinese noodles wok hakka manchurian schezwan dumplings chinese stir fry",
   "Street Food":

@@ -136,8 +136,23 @@ function App() {
     busy = useRef(false);
   const account = !!sessionStorage.getItem("account");
   const latest = turns.at(-1);
+  useEffect(() => {
+    const onFocus = () => {
+      if (auth() && !busy.current)
+        refresh().catch(() => E("Unable to refresh your cart."));
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
   async function refresh() {
-    if (auth()) C(await (await api("cart")).json());
+    if (auth()) {
+      const next = await (await api("cart")).json();
+      C((old) =>
+        BigInt(next.revision) >= BigInt((old as any).revision ?? 0)
+          ? next
+          : old,
+      );
+    }
   }
   useEffect(() => {
     if (auth())
@@ -153,12 +168,28 @@ function App() {
   useEffect(() => {
     if (!order) return;
     const controller = new AbortController();
-    fetch("/api/live/" + order, {
-      headers: { Authorization: "Bearer " + auth() },
-      signal: controller.signal,
-    })
-      .then((r) => events(r, (_, v) => H(v)))
-      .catch(() => {});
+    let terminal = false;
+    async function follow() {
+      for (
+        let attempt = 0;
+        attempt < 4 && !terminal && !controller.signal.aborted;
+        attempt++
+      ) {
+        if (attempt) await new Promise((r) => setTimeout(r, 1500 * attempt));
+        await fetch("/api/live/" + order, {
+          headers: { Authorization: "Bearer " + auth() },
+          signal: controller.signal,
+        })
+          .then((r) =>
+            events(r, (_, v) => {
+              terminal = ["CANCELLED", "DELIVERED"].includes(v);
+              H(v);
+            }),
+          )
+          .catch(() => {});
+      }
+    }
+    void follow();
     return () => controller.abort();
   }, [order]);
   async function guest(p: Profile) {
@@ -187,6 +218,7 @@ function App() {
           done = true;
           Object.assign(turn, v);
           if (v.order) {
+            if (v.kind === "placed") H("PLACED");
             sessionStorage.setItem("order", v.order);
             O(v.order);
             if (v.text.includes("cancelled")) H("CANCELLED");
@@ -289,7 +321,7 @@ function App() {
       {label}
     </button>
   );
-  const active = !!status && !["CANCELLED", "DELIVERED"].includes(status);
+  const active = ["PLACED", "ACCEPTED"].includes(status);
   const tracking = status && (
     <div className="tracking">
       <Clock3 size={16} /> Order · {status.toLowerCase().replaceAll("_", " ")}
@@ -334,7 +366,7 @@ function App() {
       <main>
         <section>
           <div className="thread">
-            {!turns.length ? (
+            {!turns.length && !status ? (
               <div className="hero">
                 <Genie size={110} />
                 <h1>
@@ -407,13 +439,15 @@ function App() {
                             {btn("Make it two", "Make it two")}
                           </div>
                         )}
-                        {turn === latest && turn.kind === "question" && (
-                          <div className="actions">
-                            {btn("Something spicy", "Spicy")}
-                            {btn("A mild lunch", "Mild")}
-                            {btn("A sweet dessert", "Sweet")}
-                          </div>
-                        )}
+                        {turn === latest &&
+                          turn.kind === "question" &&
+                          turn.text.includes("mood") && (
+                            <div className="actions">
+                              {btn("Something spicy", "Spicy")}
+                              {btn("A mild lunch", "Mild")}
+                              {btn("A sweet dessert", "Sweet")}
+                            </div>
+                          )}
                       </div>
                     </div>
                   </article>
