@@ -124,6 +124,7 @@ async function decide(
   call: Call,
   db: Database,
   user: string,
+  report: (value: Record<string, unknown>) => void,
 ) {
   const t = text
     .toLowerCase()
@@ -351,7 +352,13 @@ async function decide(
     !/not spicy|no spice/.test(t);
   const mild = /mild|light|not spicy|no spice/.test(t);
   const cuisine = query ? undefined : classify(t.replace(/\bfood\b/g, ""));
-  const model = await suggest(t);
+  if (
+    /^(something nice|anything|something good|something tasty|surprise me|kuch acha|kuch accha)[.! ]*$/.test(
+      t,
+    )
+  )
+    return ask("What are you in the mood for — spicy, mild or sweet?");
+  const model = await suggest(t, report);
   if (
     !model?.hints?.query &&
     !model?.hints?.cuisine &&
@@ -511,7 +518,9 @@ export function genie(app: Express, db: Database) {
     };
     try {
       await Promise.all([s.connect(left), c.connect(right)]);
-      result = await decide(data, state, user.profile, call, db, user.id);
+      result = await decide(data, state, user.profile, call, db, user.id, (v) =>
+        emit("inference", v),
+      );
     } catch (e) {
       delete state.pending;
       result = refusal(

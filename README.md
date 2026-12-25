@@ -20,9 +20,9 @@ D2114 costs ₹272. The kitchen needs 12 minutes and travel adds 6 minutes at an
 
 ## Evidence and open work
 
-32 tests pass locally (5 catalogue, 19 API, agent and service, 8 MCP). End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
+33 tests pass locally (5 catalogue, 19 API, agent and service, 8 MCP, 1 Groq adapter). End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
 
-Pending work includes the measured AI evaluation and hosted LLM verification. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
+The live Groq integration has been verified. The measured intent evaluation is pending. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
 
 ## AI usage log
 
@@ -34,9 +34,11 @@ Pending work includes the measured AI evaluation and hosted LLM verification. Th
 
 25 Dec 2026 — OpenAI Codex built the React client, agent and deployment adapter, tested the live app and MCP endpoint, and corrected protein matching and Hinglish classification.
 
+26 Dec 2026 (IST) — OpenAI Codex diagnosed model availability, added inference reporting and validated hosted search tool calls in Hindi, English and Hinglish.
+
 ## Web app and deployment
 
-Node 24 and PostgreSQL are required for the full server. After setup below, open http://localhost:3000. The included local Naive Bayes classifier and explicit ordering rules run without provider keys. Optional GROQ_API_KEY and GROQ_MODEL enable an external search-parameter suggestion on food requests. This sends the current search text to Groq. Never commit keys. The current verification covers local inference. The model cannot place or cancel orders.
+Node 24 and PostgreSQL are required for the full server. After setup below, open http://localhost:3000. The included local Naive Bayes classifier and explicit ordering rules run without provider keys. Optional GROQ_API_KEY and GROQ_MODEL enable an external search-parameter suggestion on food requests. This sends the current search text to Groq. Never commit keys. The deployed search planner uses Groq with openai/gpt-oss-20b. Chat SSE inference events report the provider and token counts on success or a limited fallback reason on failure. No inference event is necessary for deterministic actions such as confirming a preview. The model cannot place or cancel orders.
 
 The public deployment uses Neon Functions, Node 24, in Singapore with the existing Neon PostgreSQL project. Apply schema.sql to a new database before serving traffic. Run `npm run bundle` with the zip utility installed to generate dist/function.zip. Deploy the archive as the twiggy function. DATABASE_URL is injected by Neon. Git pushes do not automatically redeploy this archive.
 
