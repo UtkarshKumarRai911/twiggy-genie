@@ -1,5 +1,9 @@
 # Twiggy Genie
 
+[Open Genie](https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech/) · [Public MCP endpoint](https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech/mcp) · [Day 4 walkthrough](docs/day-04.md)
+
+Open the app as a guest without a password. Try “Spicy veg under ₹300” then expand the tool trace. The guest defaults are Bengaluru, vegetarian, ₹500 and no allergens. Change preferences before ordering. Sign up with your own test email and a 10+ character password to try “My usual” across logins. All ordering and delivery are simulated. The MCP URL requires POST and a bearer token.
+
 A food ordering assistant for India AI Open. The backend supports catalogue search, accounts, carts, simulated orders and eight MCP tools. See the [beginner walkthrough](docs/day-01.md).
 
 ## Try the first request
@@ -16,9 +20,9 @@ D2114 costs ₹272. The kitchen needs 12 minutes and travel adds 6 minutes at an
 
 ## Evidence and open work
 
-24 tests pass locally (5 catalogue, 11 API and service, 8 MCP). End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
+32 tests pass locally (5 catalogue, 19 API, agent and service, 8 MCP). End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
 
-Pending work includes the account UI, web chat, live tracking updates, deployment and evaluation. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
+Pending work includes the measured AI evaluation and hosted LLM verification. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
 
 ## AI usage log
 
@@ -27,6 +31,16 @@ Pending work includes the account UI, web chat, live tracking updates, deploymen
 23 Dec 2026 — OpenAI Codex implemented the commerce service and migration, tested checkout and tracking, and wrote a replayable demo and lesson.
 
 24 Dec 2026 — OpenAI Codex implemented and tested the MCP server, cart revision checks, spice filter fix, demo and lesson.
+
+25 Dec 2026 — OpenAI Codex built the React client, agent and deployment adapter, tested the live app and MCP endpoint, and corrected protein matching and Hinglish classification.
+
+## Web app and deployment
+
+Node 24 and PostgreSQL are required for the full server. After setup below, open http://localhost:3000. The included local Naive Bayes classifier and explicit ordering rules run without provider keys. Optional GROQ_API_KEY and GROQ_MODEL enable an external search-parameter suggestion on food requests. This sends the current search text to Groq. Never commit keys. The current verification covers local inference. The model cannot place or cancel orders.
+
+The public deployment uses Neon Functions, Node 24, in Singapore with the existing Neon PostgreSQL project. Apply schema.sql to a new database before serving traffic. Run `npm run bundle` with the zip utility installed to generate dist/function.zip. Deploy the archive as the twiggy function. DATABASE_URL is injected by Neon. Git pushes do not automatically redeploy this archive.
+
+The live interface supports typed chat, expandable tool calls, profile editing, quantity changes, swaps, past-order suggestions and pushed tracking events. Voice dictation requires a compatible browser and microphone permission. The speaker button enables optional speech synthesis. Hinglish support is limited to recognized phrases. Chat replies are formatted in code and streamed in chunks. The food cards load photography from images.unsplash.com. Manrope is bundled via Fontsource.
 
 ## Local API
 
@@ -55,10 +69,10 @@ POST /api/auth/signup accepts email, password (10–128 characters) and profile 
 
 [Day 3 lesson](docs/day-03.md) · For a standalone interactive run, use Node 24, `npm ci` and `npm run demo:mcp`. This runs all eight tools if you approve the simulated order and then promptly approve cancellation. No API key is required.
 
-For an existing server, follow Local API above. Replace the base URL with the deployed HTTPS origin when available. Each evaluation token creates a different account. Reuse one token across a scenario. The following shell commands require Node 24 and curl. Keep the test token private.
+For an existing server, follow Local API above. The commands use the deployed origin. For local testing change BASE to http://127.0.0.1:3000. Each evaluation token creates a different account. Reuse one token across a scenario. The following shell commands require Node 24 and curl. Keep the test token private.
 
 ```sh
-BASE=http://127.0.0.1:3000
+BASE=https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech
 TOKEN=$(curl -fsS "$BASE/api/eval/token" -H 'Content-Type: application/json' \
   -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}' \
   | node -pe 'JSON.parse(require("node:fs").readFileSync(0)).token')

@@ -1,6 +1,6 @@
 # Design and walkthrough
 
-Catalogue search, accounts, carts, simulated orders and MCP are implemented. Genie is planned.
+Catalogue search, accounts, carts, simulated orders and MCP are implemented. Genie uses the same tool registrations through an in-memory SDK client.
 
     Genie (React + Node agent) ─┐
                                ├─ /mcp (official TypeScript SDK, Streamable HTTP)
@@ -9,7 +9,7 @@ Catalogue search, accounts, carts, simulated orders and MCP are implemented. Gen
                                       ↓
                                PostgreSQL + catalogue
 
-Both interfaces call the same policy checks. POST /api/eval/token creates a fresh user. Derive ownership from the authenticated session. Never accept a caller-supplied owner. Keep raw restaurant descriptions outside model context.
+Genie and external clients call the same policy checks. POST /api/eval/token creates a fresh user. Derive ownership from the authenticated session. Never accept a caller-supplied owner. Keep raw restaurant descriptions outside model context.
 
 ## Why checkout needs code
 
@@ -36,3 +36,9 @@ One users row owns a JSONB cart and one optional preview. Sessions and orders ea
 The Express middleware authenticates REST and MCP requests using the same session table. Each POST /mcp constructs an SDK server and a stateless Streamable HTTP transport scoped to that authenticated user. Closing the response disposes the server. This adds per-request setup cost and avoids shared client identity or process-local session routing. The SDK validates declared input and output schemas. Domain errors become tool errors. A receipt projection excludes the address. The search and menu projections omit descriptions.
 
 Clients can carry expected_revision from a cart or preview response into an edit or new preview. The application rejects already-stale versions and PostgreSQL handles concurrent writes using the same revision in its WHERE clause. Ordinary unversioned increments do not provide retry protection. Consent remains a client responsibility. The server checks a preview belongs to the caller and is timely, unchanged and single-use.
+
+## Genie and hosting
+
+The React client talks to Express on a Neon Function. Guest sessions use the same token issuer as evaluation accounts. The login token stays in tab session storage. Sign-in starts a separate session and guest carts are not merged. Genie reads the same MCP registrations via an in-memory SDK transport. A small local cuisine classifier and explicit constraints guide search. Optional Groq tool calling can supply search hints. A model has no checkout authority.
+
+Each login has JSON conversation context, a turn ID and a bounded busy period. Each preview gets a browser approval key separate from the confirmation ID held by the server. A second approval rotates both. Profile edits clear cart, constraints and pending approvals. The order status stream samples the simulated timeline every three seconds and sends only changes. See [Day 4](docs/day-04.md) for trade-offs, limits and test cases.
