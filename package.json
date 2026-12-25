@@ -10,13 +10,20 @@
     "start": "node --env-file-if-exists=.env server.ts",
     "check": "tsc",
     "demo": "node demo.ts",
-    "demo:mcp": "node mcp-demo.ts"
+    "demo:mcp": "node mcp-demo.ts",
+    "build": "node web/build.mjs",
+    "prestart": "npm run build",
+    "bundle": "npm run build && node bundle.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "lucide-react": "^1.96.0",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -24,7 +31,10 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
     "supertest": "^7.3.2",
     "typescript": "^7.1.2"
