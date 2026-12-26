@@ -13,7 +13,8 @@
     "demo:mcp": "node mcp-demo.ts",
     "build": "node web/build.mjs",
     "prestart": "npm run build",
-    "bundle": "npm run build && node bundle.mjs"
+    "bundle": "npm run build && node bundle.mjs",
+    "eval": "node eval/run.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
