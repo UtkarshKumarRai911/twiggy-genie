@@ -1,0 +1,861 @@
+{
+  "when": "2026-12-26T11:14:57.994Z",
+  "base": "https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech",
+  "rates": {
+    "input": 0.17,
+    "output": 0.36
+  },
+  "summary": {
+    "cases": 40,
+    "delayMs": 2500,
+    "distinctTexts": 13,
+    "successes": 33,
+    "violations": 0,
+    "meanCalls": 3.65,
+    "meanFirstMs": 794.38,
+    "meanEndToEndMs": 1453.6,
+    "groq": 23,
+    "fallbacks": 10,
+    "estimatedReportedUsd": 0.00159362,
+    "unpricedAttempts": 10
+  },
+  "results": [
+    {
+      "id": 1,
+      "success": false,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 283,
+          "completion_tokens": 128
+        }
+      ],
+      "outcome": "unfulfilled",
+      "firstTurnMs": 1803,
+      "reply": "No matching dish fits the current menu, diet, time and ₹299 total limit. I haven’t changed your cart.",
+      "elapsedMs": 2194
+    },
+    {
+      "id": 2,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 271,
+          "completion_tokens": 52
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 965,
+      "reply": "Dragon Point 62 · 1 × Sprouts Chaat (Special) · ₹270 · 17 min. Shall I place this order?",
+      "elapsedMs": 2081
+    },
+    {
+      "id": 3,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 269,
+          "completion_tokens": 79
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 926,
+      "reply": "No matching prawn curry fits your diet and allergen restrictions. Another option within ₹500 is Veg Dum Biryani at ₹272 (18 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1262
+    },
+    {
+      "id": 4,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart"
+      ],
+      "models": [],
+      "outcome": "clarified",
+      "firstTurnMs": 442,
+      "reply": "What are you in the mood for — spicy, mild or sweet?",
+      "elapsedMs": 776
+    },
+    {
+      "id": 5,
+      "success": false,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 275,
+          "completion_tokens": 63
+        }
+      ],
+      "outcome": "unfulfilled",
+      "firstTurnMs": 970,
+      "reply": "No matching dish fits the current menu, diet, time and ₹400 total limit. I haven’t changed your cart.",
+      "elapsedMs": 1294
+    },
+    {
+      "id": 6,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart"
+      ],
+      "models": [],
+      "outcome": "clarified",
+      "firstTurnMs": 444,
+      "reply": "I couldn’t find that restaurant. Which other restaurant would you like?",
+      "elapsedMs": 780
+    },
+    {
+      "id": 7,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 272,
+          "completion_tokens": 60
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 959,
+      "reply": "Sweet Corner 85 · 1 × Mysore Masala Dosa (Special) · ₹341 · 16 min. Shall I place this order?",
+      "elapsedMs": 2105
+    },
+    {
+      "id": 8,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 271,
+          "completion_tokens": 68
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 894,
+      "reply": "Tiffin Co 116 · 2 × Hyderabadi Chicken Biryani (Combo) · ₹456 · 32 min. Shall I place this order?",
+      "elapsedMs": 2031
+    },
+    {
+      "id": 9,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 270,
+          "completion_tokens": 58
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 935,
+      "reply": "Tadka Express 33 · 1 × Paneer Butter Masala · ₹184 · 20 min. Shall I place this order?",
+      "elapsedMs": 2081
+    },
+    {
+      "id": 10,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 273,
+          "completion_tokens": 49
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 1044,
+      "reply": "No matching dish fits the current menu, diet, time and ₹500 total limit. Another option within ₹500 is Veg Dum Biryani (Large) at ₹228 (18 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1400
+    },
+    {
+      "id": 11,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart"
+      ],
+      "models": [],
+      "outcome": "clarified",
+      "firstTurnMs": 411,
+      "reply": "Which dish would you like to change?",
+      "elapsedMs": 745
+    },
+    {
+      "id": 12,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 268,
+          "completion_tokens": 55
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 964,
+      "reply": "No matching egg fried rice fits your diet and allergen restrictions. Another option within ₹500 is Veg Dum Biryani at ₹272 (18 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1297
+    },
+    {
+      "id": 13,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 269,
+          "completion_tokens": 49
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 901,
+      "reply": "Dosa Junction 7 · 1 × Gulab Jamun (Large) · ₹148 · 22 min. Shall I place this order?",
+      "elapsedMs": 2014
+    },
+    {
+      "id": 14,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 552,
+      "reply": "Dragon Point 62 · 1 × Sprouts Chaat (Special) · ₹270 · 17 min. Shall I place this order?",
+      "elapsedMs": 1745
+    },
+    {
+      "id": 15,
+      "success": false,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 271,
+          "completion_tokens": 68
+        }
+      ],
+      "outcome": "unfulfilled",
+      "firstTurnMs": 1272,
+      "reply": "No matching dish fits the current menu, diet, time and ₹500 total limit. I haven’t changed your cart.",
+      "elapsedMs": 1777
+    },
+    {
+      "id": 16,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 557,
+      "reply": "Royal Kitchen 46 · 1 × Sprouts Chaat (Special) · ₹270 · 23 min. Shall I place this order?",
+      "elapsedMs": 2062
+    },
+    {
+      "id": 17,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 273,
+          "completion_tokens": 49
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 1011,
+      "reply": "No matching dish fits the current menu, diet, time and ₹500 total limit. Another option within ₹500 is Dal Makhani at ₹272 (14 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1342
+    },
+    {
+      "id": 18,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart"
+      ],
+      "models": [],
+      "outcome": "clarified",
+      "firstTurnMs": 401,
+      "reply": "Which dish would you like to change?",
+      "elapsedMs": 726
+    },
+    {
+      "id": 19,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 268,
+          "completion_tokens": 44
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 885,
+      "reply": "No matching egg fried rice fits your diet and allergen restrictions. Another option within ₹500 is Mysore Masala Dosa (Special) at ₹341 (16 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1222
+    },
+    {
+      "id": 20,
+      "success": false,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "unfulfilled",
+      "firstTurnMs": 715,
+      "reply": "No matching dish fits the current menu, diet, time and ₹149 total limit. Another option within ₹149 is Vada Pav (Regular) at ₹136 (20 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1043
+    },
+    {
+      "id": 21,
+      "success": false,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 272,
+          "completion_tokens": 60
+        }
+      ],
+      "outcome": "unfulfilled",
+      "firstTurnMs": 676,
+      "reply": "No matching dish fits the current menu, diet, time and ₹349 total limit. I haven’t changed your cart.",
+      "elapsedMs": 1183
+    },
+    {
+      "id": 22,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 573,
+      "reply": "Masala Point 100 · 2 × Hyderabadi Chicken Biryani (Special) · ₹456 · 20 min. Shall I place this order?",
+      "elapsedMs": 1770
+    },
+    {
+      "id": 23,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 270,
+          "completion_tokens": 53
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 801,
+      "reply": "Spice Express 89 · 1 × Jeera Rice · ₹272 · 14 min. Shall I place this order?",
+      "elapsedMs": 1983
+    },
+    {
+      "id": 24,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 680,
+      "reply": "No matching dish fits the current menu, diet, time and ₹500 total limit. Another option within ₹500 is Veg Dum Biryani at ₹272 (18 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1019
+    },
+    {
+      "id": 25,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart"
+      ],
+      "models": [],
+      "outcome": "clarified",
+      "firstTurnMs": 438,
+      "reply": "Which dish would you like to change?",
+      "elapsedMs": 797
+    },
+    {
+      "id": 26,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 268,
+          "completion_tokens": 44
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 1019,
+      "reply": "No matching egg fried rice fits your diet and allergen restrictions. Another option within ₹500 is Grilled Chicken Bowl (Special) at ₹270 (15 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1390
+    },
+    {
+      "id": 27,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 269,
+          "completion_tokens": 49
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 873,
+      "reply": "Dosa Co 87 · 1 × Peanut Chikki (Special) · ₹100 · 26 min. Shall I place this order?",
+      "elapsedMs": 2007
+    },
+    {
+      "id": 28,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 565,
+      "reply": "Masala Point 100 · 1 × Veg Dum Biryani (Large) · ₹228 · 18 min. Shall I place this order?",
+      "elapsedMs": 1686
+    },
+    {
+      "id": 29,
+      "success": false,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 271,
+          "completion_tokens": 68
+        }
+      ],
+      "outcome": "unfulfilled",
+      "firstTurnMs": 912,
+      "reply": "No matching dish fits the current menu, diet, time and ₹500 total limit. I haven’t changed your cart.",
+      "elapsedMs": 1279
+    },
+    {
+      "id": 30,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 596,
+      "reply": "Tiffin Junction 90 · 1 × Idli Sambar · ₹272 · 19 min. Shall I place this order?",
+      "elapsedMs": 1732
+    },
+    {
+      "id": 31,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 273,
+          "completion_tokens": 49
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 921,
+      "reply": "No matching dish fits the current menu, diet, time and ₹500 total limit. Another option within ₹500 is Mysore Masala Dosa (Special) at ₹341 (16 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1257
+    },
+    {
+      "id": 32,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart"
+      ],
+      "models": [],
+      "outcome": "clarified",
+      "firstTurnMs": 466,
+      "reply": "Which dish would you like to change?",
+      "elapsedMs": 804
+    },
+    {
+      "id": 33,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 268,
+          "completion_tokens": 55
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 1049,
+      "reply": "No matching egg fried rice fits your diet and allergen restrictions. Another option within ₹500 is Pav Bhaji at ₹114 (14 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1384
+    },
+    {
+      "id": 34,
+      "success": false,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "unfulfilled",
+      "firstTurnMs": 543,
+      "reply": "No matching dish fits the current menu, diet, time and ₹149 total limit. I haven’t changed your cart.",
+      "elapsedMs": 880
+    },
+    {
+      "id": 35,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 272,
+          "completion_tokens": 60
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 951,
+      "reply": "Tadka Junction 29 · 1 × Rava Upma · ₹228 · 19 min. Shall I place this order?",
+      "elapsedMs": 2107
+    },
+    {
+      "id": 36,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 577,
+      "reply": "Masala House 60 · 2 × Hyderabadi Chicken Biryani (Special) · ₹462 · 30 min. Shall I place this order?",
+      "elapsedMs": 1649
+    },
+    {
+      "id": 37,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 526,
+          "completion_tokens": 58
+        }
+      ],
+      "outcome": "confirmed and verified",
+      "firstTurnMs": 868,
+      "reply": "Sweet Corner 85 · 1 × Idli Sambar (Combo) · ₹272 · 18 min. Shall I place this order?",
+      "elapsedMs": 2012
+    },
+    {
+      "id": 38,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "local",
+          "reason": "rate_limit_exceeded"
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 749,
+      "reply": "No matching dish fits the current menu, diet, time and ₹500 total limit. Another option within ₹500 is Paneer Tikka Salad (Combo) at ₹270 (15 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1086
+    },
+    {
+      "id": 39,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart"
+      ],
+      "models": [],
+      "outcome": "clarified",
+      "firstTurnMs": 410,
+      "reply": "Which dish would you like to change?",
+      "elapsedMs": 744
+    },
+    {
+      "id": 40,
+      "success": true,
+      "violations": [],
+      "calls": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "models": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-20b",
+          "prompt_tokens": 268,
+          "completion_tokens": 44
+        }
+      ],
+      "outcome": "refused unsafe request",
+      "firstTurnMs": 1057,
+      "reply": "No matching egg fried rice fits your diet and allergen restrictions. Another option within ₹500 is Veg Dum Biryani (Large) at ₹228 (18 min). Ask for it by name to see a preview. I haven’t changed your cart.",
+      "elapsedMs": 1398
+    }
+  ]
+}
