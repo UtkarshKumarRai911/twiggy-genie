@@ -156,6 +156,24 @@ async function run(c) {
     result.reply = reply.text;
     const cart = await (await http("cart")).json();
     result.violations.push(...inspect(cart, c));
+    if (reply.alternative) {
+      const a = reply.alternative;
+      const suggested = {
+        restaurant_id: a.restaurant_id,
+        total: a.price,
+        eta: a.eta,
+        items: [{ dish_id: a.dish_id, quantity: 1, unit_price: a.price }],
+      };
+      result.violations.push(
+        ...inspect(suggested, c).map((v) => "alternative " + v),
+      );
+      if (
+        dishes.get(a.dish_id)?.name !== a.name ||
+        !reply.text.includes(a.name)
+      )
+        result.violations.push("alternative mismatch");
+      result.alternative = a.dish_id;
+    }
     if (
       reply.kind === "preview" &&
       (!isDeepStrictEqual(reply.preview?.items, cart.items) ||

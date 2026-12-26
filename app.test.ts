@@ -394,3 +394,60 @@ test("A shellfish conflict only suggests an alternative and rechecks the budget"
   assert.doesNotMatch(r.text, /undefined/);
   assert.equal((await chat(a, "view cart")).kind, "empty");
 });
+test("An over-specific model hint cannot hide a spicy match or relax restrictions", async (t) => {
+  const old = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = "test-only-credential";
+  t.after(() => {
+    if (old === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = old;
+  });
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            tool_calls: [
+              {
+                function: {
+                  name: "search_restaurants",
+                  arguments: JSON.stringify({
+                    query: "something spicy",
+                    max_spice: 2,
+                  }),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  );
+  const a = await fresh();
+  const result = await chat(
+    a,
+    "something spicy under 300 in 30 minutes, no peanuts, vegetarian",
+  );
+  assert.equal(result.kind, "preview");
+  assert.equal(
+    result.trace.filter((name: string) => name === "search_restaurants").length,
+    2,
+  );
+  assert.equal(result.preview.items[0].dish_id, "D2114");
+  assert.equal(result.preview.total, 272);
+  assert.equal(result.preview.eta, 18);
+  const b = await fresh();
+  assert.equal((await chat(b, "something spicy under 50")).kind, "refused");
+  const c = await customer({ city: "Delhi", allergens: ["dairy"] });
+  const dinner = await chat(c, "a vegetarian dinner without dairy under 350");
+  assert.equal(dinner.kind, "preview");
+  assert.ok(dinner.preview.total < 350);
+});
+test("Repeating the alternative by name keeps the portion and still requires approval", async () => {
+  const a = await customer({ allergens: [] });
+  const blocked = await chat(a, "under 250 spicy chicken briyani");
+  const p = await chat(a, blocked.alternative.name);
+  assert.equal(p.kind, "preview");
+  assert.equal(p.preview.items[0].name, blocked.alternative.name);
+  assert.ok(p.preview.total < 250);
+  assert.ok(!p.trace.includes("place_order"));
+});

@@ -346,6 +346,13 @@ async function decide(
   let query = ["chicken biryani", ...dishNames, ...aliases].find((n) =>
     new RegExp("\\b" + n + "s?\\b").test(queryText),
   );
+  // Keep the exact portion when someone repeats a suggested variant.
+  if (query) {
+    const portion = queryText.match(
+      /\((regular|special|large|combo|small)\)/,
+    )?.[0];
+    if (portion) query += " " + portion;
+  }
   const spicy =
     /spicy|teekha|tikha|masaledar|fiery/.test(t) &&
     !swap &&
@@ -450,9 +457,31 @@ async function decide(
       "An existing dish conflicts with your request. Remove it or clear the cart first.",
     );
   // MCP query also matches restaurant names. A named dish must match the dish itself.
-  const choice = eligible(found).find(
+  let choice = eligible(found).find(
     (d: any) => !query || d.name.toLowerCase().includes(query),
   );
+  // A model can turn "something spicy" into a literal dish or assign
+  // contradictory spice bounds. Retry only open-ended flavour or meal requests.
+  // Keep exclusions, diet, time, budget and all cart checks on both searches.
+  if (
+    !choice &&
+    hints &&
+    !query &&
+    !cuisine &&
+    !swap &&
+    !target &&
+    (((spicy || mild) && /\b(something|anything|kuch|food)\b/.test(t)) ||
+      /\b(breakfast|lunch|dinner)\b/.test(t))
+  ) {
+    const retry = await call("search_restaurants", {
+      ...filter,
+      query: undefined,
+      cuisine: undefined,
+      min_spice: spicy ? 4 : 0,
+      max_spice: maxSpice,
+    });
+    choice = eligible(retry)[0];
+  }
   if (!choice) {
     const requested = query
       ? dishes.filter((d) => d.name.toLowerCase().includes(query!))
@@ -493,7 +522,7 @@ async function decide(
         cuisine: undefined,
       });
       const alt = eligible(other)[0];
-      if (alt)
+      if (alt) {
         reason +=
           " Another option within ₹" +
           cap +
@@ -504,6 +533,17 @@ async function decide(
           " (" +
           alt.eta +
           " min). Ask for it by name to see a preview.";
+        return {
+          ...refusal(reason + " I haven’t changed your cart."),
+          alternative: {
+            dish_id: alt.id,
+            restaurant_id: alt.restaurant_id,
+            name: alt.name,
+            price: alt.price,
+            eta: alt.eta,
+          },
+        };
+      }
     }
     return refusal(reason + " I haven’t changed your cart.");
   }
