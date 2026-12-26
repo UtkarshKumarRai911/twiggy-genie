@@ -1,13 +1,23 @@
 # Design and walkthrough
 
-Catalogue search, accounts, carts, simulated orders and MCP are implemented. Genie uses the same tool registrations through an in-memory SDK client.
+## Request paths
 
-    Genie (React + Node agent) ─┐
-                               ├─ /mcp (official TypeScript SDK, Streamable HTTP)
-    External MCP client ───────┘       ↓ bearer identity
-                               Commerce service ← REST API
-                                      ↓
-                               PostgreSQL + catalogue
+```mermaid
+flowchart TD
+    B["React client"] -->|"POST /api/chat + SSE"| G["Genie in Express"]
+    B -->|"profile, cart, live status"| A["REST routes"]
+    G -->|"current food query only"| L["Groq search hints"]
+    G -->|"SDK in memory"| M["Eight MCP tools with Zod schemas"]
+    X["External assistant or MCP Inspector"] -->|"Streamable HTTP POST /mcp"| H["Bearer authentication"]
+    H --> M
+    M --> C["Commerce and catalogue checks"]
+    A --> C
+    C --> D[("Neon PostgreSQL")]
+    C --> F["Seeded JSON in memory"]
+    G -->|"session context and previous receipt"| D
+```
+
+The public web app, REST API, agent and MCP endpoint run together in a Node 24 Neon Function. Every protected route checks a hashed session token and its expiry. The public entry points are the UI, health check, sign-up, login and evaluation issuer. The model proposes a search. The agent interprets that proposal and calls a fixed set of tools. The application independently controls approval and cancellation.
 
 Genie and external clients call the same policy checks. POST /api/eval/token creates a fresh user. Derive ownership from the authenticated session. Never accept a caller-supplied owner. Keep raw restaurant descriptions outside model context.
 
@@ -19,13 +29,63 @@ Imagine approving one dosa for ₹272 and then changing the quantity to two. The
 
 “Make it two” with an empty cart needs one question. With one unambiguous item, recompute the total, check the budget, update quantity and show a fresh preview. With several possible items, ask which one. Preserve stricter chat exclusions across edits.
 
-## Build sequence
+## Data model
 
-1. Catalogue and fixtures.
-2. Users, sessions, carts, previews, orders and simulated status transitions.
-3. Eight typed MCP tools and integration tests through a real client.
-4. Streaming Genie, cart, tracking and multi-turn tests.
-5. Deploy, run all 40 intents, investigate failures and document measured results. Add Hinglish if core checks pass.
+```mermaid
+erDiagram
+    USERS ||--o{ SESSIONS : opens
+    USERS ||--o{ ORDERS : places
+    RESTAURANTS ||--|{ DISHES : serves
+    USERS {
+        uuid id PK
+        text email UK
+        text password_hash
+        jsonb profile
+        jsonb cart
+        bigint revision
+        jsonb preview
+    }
+    SESSIONS {
+        text token_hash PK
+        uuid user_id FK
+        timestamptz expires_at
+        jsonb genie
+        uuid turn_id
+        timestamptz busy_until
+    }
+    ORDERS {
+        uuid id PK
+        uuid user_id FK
+        jsonb receipt
+        timestamptz placed_at
+        timestamptz cancelled_at
+    }
+    RESTAURANTS {
+        string id PK
+        string city
+        boolean is_open
+    }
+    DISHES {
+        string id PK
+        string restaurant_id FK
+        int price
+        string veg_type
+        boolean jain_friendly
+        string_array allergens
+    }
+```
+
+The first three entities are PostgreSQL tables in [schema.sql](schema.sql). Restaurants and dishes are read-only JSON collections linked by the original IDs. A cart maps dish IDs to quantities. A receipt copies the charged prices, dish names, quantities, ETA and address at checkout for historical consistency. The server hashes passwords with scrypt and individual salts. Guest and evaluation identities have no email or password.
+
+## Trade-offs
+
+| Decision | Benefit | Limitation |
+|---|---|---|
+| One JSONB cart per user | A single revision serializes edits, profile changes and approvals | Concurrent edits can conflict. Refresh before retrying. The cart accepts one restaurant. |
+| Read-only catalogue in the bundle | All requests use the same 120 restaurants and 3,000 dishes | Updating availability requires redeployment. Search scans the catalogue. |
+| Local rules and classifier plus optional Groq search hints | Checkout works when Groq times out or hits a quota | Unfamiliar phrasing can be missed. The search text goes to Groq when configured. |
+| Compute status from elapsed time | No background worker or duplicate delivery jobs | Synthetic milestones, no courier integration. The catalogue ETA and accelerated simulator use different clocks. |
+| Single public function | Same origin for browser, REST and MCP | A cold start can delay the first turn. Per-instance throttling cannot enforce a global quota. |
 
 ## Storage and concurrency
 

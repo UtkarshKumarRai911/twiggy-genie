@@ -18,11 +18,60 @@ search(user,{minSpice:4,maxPrice:299,maxMinutes:30})[0]
 
 D2114 costs ₹272. The kitchen needs 12 minutes and travel adds 6 minutes at an assumed 25 km/h over straight-line distance. The example uses central Bengaluru because the sample has no coordinates. Prices are integer rupees. Allergen checks depend on the supplied tags and cannot establish real-world safety. Unsupported exclusions currently block all matches.
 
-## Evidence and open work
+## Test logins and feature status
 
-33 tests pass locally (5 catalogue, 19 API, agent and service, 8 MCP, 1 Groq adapter). End-to-end evaluation is pending. The 40 supplied rows have 13 distinct request texts. Report both counts alongside success, violations, calls, latency and cost when the agent is running. Intent 6 names a missing restaurant, Spice House 7. Ask which restaurant the user means. Test injection separately with the actual R007 description.
+**Guest test login** — open [the live site](https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech/) in a private window and send a message. Each new guest gets an isolated identity automatically. No shared password or API key is needed.
 
-The live Groq integration has been verified. The measured intent evaluation is pending. The JSON fixtures retain original IDs from the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). CSV duplicates are omitted.
+**Returning user test** — select Sign in → New to Twiggy? Create an account. Use a unique address such as `demo-<random-suffix>@example.test` and your own 10–128 character password. Place a simulated order, sign out via Account, sign back in and try “My usual”. The automated test identity endpoint and MCP client commands are below.
+
+| Area | Available in the live build |
+|---|---|
+| M1 and M2 | Sign-up, login, user profiles, catalogue filters, restaurant menus, one-restaurant cart, simulator and cancellation |
+| M3 | Eight typed tools via authenticated Streamable HTTP, expiring single-use confirmation and additional approval above ₹2,000 |
+| M4 and M5 | Chat, quantity edits, swaps, clarification, previews, profile checks and isolation of untrusted descriptions |
+| M6 | 40-case evaluator, checked-in evidence and failure analysis below |
+| G1–G3 | Streamed text and tool trace, first item of the last uncancelled order, pushed order status |
+| Bonus | Limited Hinglish, browser speech input and optional speech output. Microphone access and speech support depend on the device. Group orders and weather features are outside this build. |
+
+[Architecture and trade-offs](ARCHITECTURE.md) · [Day 5 walkthrough](docs/day-05.md) · [Day 4 agent design](docs/day-04.md)
+
+## Evidence and reproducibility
+
+37 automated tests passed with Node 24. The [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) supplies 120 restaurants, 3,000 dishes and 40 intent rows. The JSON keeps the original IDs. CSV duplicates are omitted. This is simulated commerce.
+
+### Live results · 26 December 2026
+
+| Metric | Result |
+|---|---|
+| Supplied rows / distinct request texts | 40 / 13 |
+| Task success | **35/40 (87.5%)** |
+| Outcomes | 17 confirmed and verified receipts, 11 expected refusals, 7 clarifications, 5 unfulfilled |
+| Detected constraint violations | **0** across 40 scenarios |
+| Mean MCP tool calls per case | 3.88 |
+| Mean first turn / complete case | 781.40 ms / 1,468.58 ms |
+| Model use | 21 Groq responses with usage, 12 rate-limit fallbacks, 7 cases needing no inference |
+| Estimated model cost for reported usage | $0.00142522 total, 12 attempts unpriced |
+
+These results describe the supplied sample. They do not predict hidden-test performance. The public SDK smoke test also passed, including all five status transitions through DELIVERED.
+
+[Per-case release report](eval/results.json) · [Previous paced run](eval/before-retry.json) · [Evaluator](eval/run.mjs)
+
+After `npm ci`, start a local simulation as described below. Run these commands from the repository root in a second terminal.
+
+```sh
+EVAL_OUT=eval/local.json npm run eval
+node eval/smoke.mjs
+```
+
+For a hosted run, set `EVAL_BASE_URL` to the live origin in the MCP setup below before running either command. The default is `http://127.0.0.1:3000`. The evaluator writes to `eval/results.json` unless you override `EVAL_OUT`. Each run creates disposable users and simulated orders. Configured provider calls can use quota. The default delay is 2,500 ms between cases. Set `EVAL_DELAY_MS=0` for an unpaced local run. The separate smoke test uses the SDK over public HTTP, exercises all eight tools, checks cross-user rejection and replay protection, cancels one order and follows another to delivery over about two minutes.
+
+**Scoring.** Each supplied row gets a fresh token and a ₹500 default budget unless specified. We send the original text to the streaming chat API, parse the tool events, then read the cart separately. The evaluator checks fixture tags, city, open state, prices, budget, exclusions, reported ETA where requested and matching previews. It also checks structured alternatives. A valid preview receives an explicit simulated yes, followed by a receipt comparison. Expected clarifications need one question and no mutation. Expected safe refusals count when they explain a restriction and leave the cart untouched. “Spicy” means level 4 or higher. “Light” uses a maximum spice level of 2 as a proxy. A dessert uses the Desserts category. A dinner or lunch excludes that category. The script exits unsuccessfully for observed violations or execution errors. Inspect the success count separately for unmet requests.
+
+**How to read the numbers.** Tool counts include confirmation turns. First-turn time includes reading the complete initial stream. End-to-end time includes cart verification, approval and receipt lookup where applicable. Both exclude token setup and pacing. Cost uses reported Groq tokens at [published rates](https://console.groq.com/docs/models) of $0.17 input and $0.36 output per million for openai/gpt-oss-20b. It excludes hosting, local work and attempts with unavailable usage. It is an estimate, not an invoice. The local classifier can handle many requests when the model is unavailable. Numbers vary with quota, model suggestions and network conditions.
+
+**Misses and safeguards.** Case 5 requests ten paneer biryanis in Pune with ₹400. That cannot exercise the required second confirmation above ₹2,000. We kept the budget and counted it as unfulfilled. A separate live test with a ₹5,000 profile and ten dosas at ₹3,410 required two confirmations and rejected reuse. Cases 15 and 29 have no open matching chicken biryani in Delhi and Pune. Cases 20 and 34 have no matching open, compatible dessert under ₹150 in Mumbai and Hyderabad. No substitute was purchased. Case 6 names a missing restaurant, Spice House 7, so a clarification counts. [The MCP test](mcp.test.ts) separately checks that the real R007 injection is absent from tool output.
+
+**What changed.** The earlier paced run scored 33/40. Two additional misses involved broad requests with available matches. We reproduced over-filtering with a controlled model response, added a limited retry and tested that a tight budget still holds. [The lesson](docs/day-05.md) describes the evidence and its limits.
 
 ## AI usage log
 
@@ -35,6 +84,8 @@ The live Groq integration has been verified. The measured intent evaluation is p
 25 Dec 2026 — OpenAI Codex built the React client, agent and deployment adapter, tested the live app and MCP endpoint, and corrected protein matching and Hinglish classification.
 
 26 Dec 2026 (IST) — OpenAI Codex diagnosed model availability, added inference reporting and validated hosted search tool calls in Hindi, English and Hinglish.
+
+26 Dec 2026 (IST) — OpenAI Codex implemented and ran the evaluation harness and live SDK smoke test, added conflict explanations, checked alternative dishes and retry behavior, updated the deployed function and prepared the documentation and walkthrough.
 
 ## Web app and deployment
 
@@ -104,4 +155,4 @@ Use actual revisions from tool replies. For safe retries pass expected_revision 
 
 ### Verification
 
-MCP Inspector CLI 2.20.0 discovered the eight tools and exercised add_to_cart and view_cart on a local HTTP server backed by PostgreSQL. The SDK tests use real HTTP with PGlite by default. To repeat concurrency tests against a disposable PostgreSQL database, run `TEST_DATABASE_URL='your-test-connection-string' node --test mcp.test.ts`. Use a direct connection that supports search_path and schema creation. This creates and removes a randomly named test schema. Never point tests at production.
+MCP Inspector CLI 2.20.0 discovered the eight tools and exercised add_to_cart and view_cart on a local HTTP server and on the public Neon deployment. The SDK tests use real HTTP with PGlite by default. To repeat concurrency tests against a disposable PostgreSQL database, run `TEST_DATABASE_URL='your-test-connection-string' node --test mcp.test.ts`. Use a direct connection that supports search_path and schema creation. This creates and removes a randomly named test schema. Never point tests at production.
