@@ -130,7 +130,7 @@ async function decide(
     .toLowerCase()
     .trim()
     .replace(/[,](?=\d{3})/g, "")
-    .replace(/biryanis|biriyani/g, "biryani");
+    .replace(/biryanis|biriyani|briyani/g, "biryani");
   const pending = state.pending;
   delete state.pending;
   function propose(p: any, again = false) {
@@ -423,20 +423,21 @@ async function decide(
     exclude_allergens: constraints.exclude,
   };
   const found = await call("search_restaurants", filter);
-  const options = found.restaurants
-    .flatMap((r: any) =>
-      r.dishes.map((d: any) => ({ ...d, shop: r.name, cuisine: r.cuisine })),
-    )
-    .filter(
-      (d: any) =>
-        (!target || target === d.restaurant_id) &&
-        (!/lunch|dinner|breakfast/.test(t) || d.cuisine !== "Desserts") &&
-        (!cart.restaurant_id ||
-          (swap && cart.items.length === 1) ||
-          cart.restaurant_id === d.restaurant_id) &&
-        (!swap || d.id !== line.dish_id) &&
-        allowed(d),
-    );
+  const eligible = (found: any) =>
+    found.restaurants
+      .flatMap((r: any) =>
+        r.dishes.map((d: any) => ({ ...d, shop: r.name, cuisine: r.cuisine })),
+      )
+      .filter(
+        (d: any) =>
+          (!target || target === d.restaurant_id) &&
+          (!/lunch|dinner|breakfast/.test(t) || d.cuisine !== "Desserts") &&
+          (!cart.restaurant_id ||
+            (swap && cart.items.length === 1) ||
+            cart.restaurant_id === d.restaurant_id) &&
+          (!swap || d.id !== line.dish_id) &&
+          allowed(d),
+      );
   if (
     cart.items.some(
       (i: any) =>
@@ -448,13 +449,64 @@ async function decide(
     return refusal(
       "An existing dish conflicts with your request. Remove it or clear the cart first.",
     );
-  const choice = options[0];
-  if (!choice)
-    return refusal(
+  // MCP query also matches restaurant names. A named dish must match the dish itself.
+  const choice = eligible(found).find(
+    (d: any) => !query || d.name.toLowerCase().includes(query),
+  );
+  if (!choice) {
+    const requested = query
+      ? dishes.filter((d) => d.name.toLowerCase().includes(query!))
+      : [];
+    let reason =
       "No matching dish fits the current menu, diet, time and ₹" +
-        cap +
-        " total limit. I haven’t changed your cart.",
-    );
+      cap +
+      " total limit.";
+    if (requested.length && !requested.some(allowed)) {
+      const diet =
+        constraints.jain || profile.diet === "jain"
+          ? "Jain"
+          : constraints.veg || profile.diet === "veg"
+            ? "vegetarian"
+            : profile.diet;
+      const dietBlocks = requested.every(
+        (d) =>
+          !compatible(d, { ...profile, allergens: [] }) ||
+          (constraints.veg && d.veg_type !== "veg") ||
+          (constraints.jain && !d.jain_friendly),
+      );
+      reason = dietBlocks
+        ? "Your " + diet + " diet excludes " + query + "."
+        : "No matching " + query + " fits your diet and allergen restrictions.";
+    }
+    // An alternative is informational. Never add it or issue an approval for it.
+    if (
+      !cart.items.length &&
+      !familiar &&
+      !swap &&
+      !target &&
+      count === 1 &&
+      (query || cuisine)
+    ) {
+      const other = await call("search_restaurants", {
+        ...filter,
+        query: undefined,
+        cuisine: undefined,
+      });
+      const alt = eligible(other)[0];
+      if (alt)
+        reason +=
+          " Another option within ₹" +
+          cap +
+          " is " +
+          alt.name +
+          " at ₹" +
+          alt.price +
+          " (" +
+          alt.eta +
+          " min). Ask for it by name to see a preview.";
+    }
+    return refusal(reason + " I haven’t changed your cart.");
+  }
   const menu = await call("get_menu", { restaurant_id: choice.restaurant_id });
   if (!menu.dishes.some((d: any) => d.id === choice.id))
     return refusal("That dish is no longer available.");

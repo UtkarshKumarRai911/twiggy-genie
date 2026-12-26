@@ -371,3 +371,26 @@ test("meal words alone do not imply desserts, and Jain gluten-free preferences p
   const meal = await chat(b, "jain food, gluten free");
   assert.equal(meal.kind, "preview");
 });
+test("A vegetarian chicken request explains the conflict without creating consent", async () => {
+  const a = await customer({ allergens: [] });
+  const r = await chat(a, "under 250 spicy chicken briyani");
+  assert.equal(r.kind, "refused");
+  assert.match(r.text, /vegetarian diet excludes chicken biryani/i);
+  assert.doesNotMatch(r.text, /undefined/);
+  assert.equal(r.approval, undefined);
+  assert.ok(!r.trace.includes("add_to_cart"));
+  assert.equal((await chat(a, "yes")).kind, "question");
+  assert.equal((await chat(a, "view cart")).kind, "empty");
+});
+test("A shellfish conflict only suggests an alternative and rechecks the budget", async () => {
+  const a = await customer({
+    city: "Chennai",
+    diet: "nonveg",
+    allergens: ["shellfish"],
+  });
+  const r = await chat(a, "prawn curry under 350");
+  assert.match(r.text, /allergen restrictions/);
+  assert.match(r.text, /Another option within ₹349/);
+  assert.doesNotMatch(r.text, /undefined/);
+  assert.equal((await chat(a, "view cart")).kind, "empty");
+});
