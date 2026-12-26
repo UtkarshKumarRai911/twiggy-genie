@@ -1,3 +1,6 @@
+import { HostShare, GroupMenu } from "./groups.tsx";
+import { mealSuggestion } from "./meal.ts";
+import { Sun, UsersRound } from "lucide-react";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -59,6 +62,7 @@ const diets: Record<string, string> = {
 };
 const cities = ["Bengaluru", "Delhi", "Mumbai", "Pune", "Chennai", "Hyderabad"];
 const empty = {
+  revision: "0",
   items: [] as {
     name: string;
     quantity: number;
@@ -119,6 +123,10 @@ type Turn = {
   tools: string[];
   approval?: string;
   kind?: string;
+  retired?: boolean;
+  alternative?: { name: string };
+  provider?: string;
+  preview?: { expires: string; revision?: string };
 };
 function App() {
   const [profile, P] = useState<Profile>(defaults),
@@ -136,6 +144,17 @@ function App() {
     busy = useRef(false);
   const account = !!sessionStorage.getItem("account");
   const latest = turns.at(-1);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setClock(Date.now()), 15000);
+    return () => clearInterval(tick);
+  }, []);
+  const [mealLabel, mealText] = mealSuggestion(new Date(clock));
+  const canApprove =
+    latest?.approval &&
+    latest.preview &&
+    Date.parse(latest.preview.expires) > clock &&
+    (!latest.preview.revision || latest.preview.revision === cart.revision);
   useEffect(() => {
     const onFocus = () => {
       if (auth() && !busy.current)
@@ -209,10 +228,18 @@ function App() {
     paint();
     try {
       if (!auth()) await guest(profile);
-      const r = await api("chat", { text: q, approval: latest?.approval });
+      const r = await api("chat", {
+        text: q,
+        approval: canApprove ? latest?.approval : undefined,
+      });
       let done = false;
       await events(r, (name, v) => {
         if (name === "tool") turn.tools.push(v);
+        if (name === "inference")
+          turn.provider =
+            v.provider === "groq"
+              ? "Groq search hints"
+              : "Local search planner";
         if (name === "chunk") turn.text += v;
         if (name === "done") {
           done = true;
@@ -350,9 +377,13 @@ function App() {
           <ChevronDown size={14} />
         </button>
         <div className="grow" />
-        <button className="mobile" onClick={() => M("cart")}>
+        <button
+          aria-label="View cart"
+          className="mobile"
+          onClick={() => M("cart")}
+        >
           <ShoppingBag />
-          {cart.items.length}
+          {cart.items.reduce((n, i) => n + i.quantity, 0)}
         </button>
         <button
           className="login"
@@ -397,6 +428,13 @@ function App() {
                     <Clock3 />
                     Within 25 min
                   </button>
+                  <button
+                    title="Suggested for the current time in India"
+                    onClick={() => send(mealText)}
+                  >
+                    <Sun />
+                    {mealLabel}
+                  </button>
                   <button onClick={() => send("My usual")}>
                     <History />
                     My usual
@@ -419,6 +457,7 @@ function App() {
                               {turn.tools.length === 1 ? "call" : "calls"}{" "}
                               <ChevronRight size={13} />
                             </summary>
+                            {turn.provider && <p>{turn.provider}</p>}
                             {turn.tools.map((t, j) => (
                               <code key={j}>
                                 {j + 1} · {t}
@@ -427,7 +466,30 @@ function App() {
                           </details>
                         )}
                         <p>{turn.text || "Checking your options…"}</p>
-                        {turn === latest && turn.approval && !sending && (
+                        {turn.retired && (
+                          <small className="groupHint">
+                            Previous preview closed. Review the cart for an
+                            updated total.
+                          </small>
+                        )}
+                        {turn === latest && !sending && turn.alternative && (
+                          <div className="actions">
+                            {btn(
+                              turn.alternative.name,
+                              "Preview " + turn.alternative.name,
+                            )}
+                          </div>
+                        )}
+                        {turn === latest &&
+                          !sending &&
+                          turn.approval &&
+                          !canApprove &&
+                          cart.items.length > 0 && (
+                            <div className="actions">
+                              {btn("Review cart", "Refresh preview")}
+                            </div>
+                          )}
+                        {turn === latest && canApprove && !sending && (
                           <div className="actions">
                             <button
                               className="primary"
@@ -510,7 +572,11 @@ function App() {
             <ShoppingBag size={21} />
             Your cart{" "}
             <small>{cart.items.reduce((n, i) => n + i.quantity, 0)}</small>
-            <button className="mobile" onClick={() => M("")}>
+            <button
+              aria-label="Close cart"
+              className="mobile"
+              onClick={() => M("")}
+            >
               <X />
             </button>
           </div>
@@ -521,6 +587,9 @@ function App() {
               <p>
                 Tell Genie what you’d like and your picks will show up here.
               </p>
+              <small className="groupHint">
+                <UsersRound size={15} /> Add a dish to start a group order.
+              </small>
             </div>
           ) : (
             <div className="filled">
@@ -537,6 +606,21 @@ function App() {
                 <b>₹{cart.total}</b>
               </div>
               <p>Estimated delivery · {cart.eta} min</p>
+              <HostShare
+                revision={cart.revision}
+                disabled={sending}
+                api={api}
+                refresh={refresh}
+                onStart={() =>
+                  T((old) =>
+                    old.map((turn, i) =>
+                      i === old.length - 1 && turn.approval
+                        ? { ...turn, approval: undefined, retired: true }
+                        : turn,
+                    ),
+                  )
+                }
+              />
               <button
                 className="primary"
                 disabled={sending}
@@ -750,4 +834,23 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+function renderRoute() {
+  const invite = location.hash.match(/^#join=([a-f0-9]{64})$/)?.[1];
+  root.render(
+    invite ? (
+      <>
+        <style>
+          {"@font-face{font-family:Manrope;font-weight:200 800;src:url(" +
+            font +
+            ")}"}
+        </style>
+        <GroupMenu key={invite} invite={invite} />
+      </>
+    ) : (
+      <App />
+    ),
+  );
+}
+window.addEventListener("hashchange", renderRoute);
+renderRoute();

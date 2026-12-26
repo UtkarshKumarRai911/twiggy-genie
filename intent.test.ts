@@ -52,3 +52,15 @@ test("Groq reports usage without credentials, and rejects non-search calls and i
     /test-only-credential|sample request/,
   );
 });
+
+import { mealSuggestion } from "./web/meal.ts";
+test("Meal suggestions use India time across midnight and all meal boundaries", () => {
+  const pick = (hour: string) =>
+    mealSuggestion(new Date("2026-12-26T" + hour + ":00Z"))[0];
+  assert.equal(pick("23:29"), "Late-night pick");
+  assert.equal(pick("23:30"), "Breakfast pick");
+  assert.equal(pick("05:30"), "Lunch pick");
+  assert.equal(pick("10:30"), "Evening snack");
+  assert.equal(pick("13:30"), "Dinner pick");
+  assert.equal(pick("17:30"), "Late-night pick");
+});

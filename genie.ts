@@ -156,6 +156,7 @@ async function decide(
         total: p.total,
         eta: p.eta,
         expires: p.expires_at,
+        revision: p.revision,
       },
     };
   }
