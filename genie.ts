@@ -67,13 +67,13 @@ const numbers: Record<string, number> = {
 function restrictions(t: string, old: Constraints): Constraints {
   const exclude = new Set(old.exclude);
   for (const [a, pattern] of Object.entries({
-    peanut: "peanuts?|moongfali",
-    tree_nut: "tree nuts?|cashew|almond",
-    dairy: "dairy|milk|lactose",
+    peanut: "peanuts?|groundnuts?|moongfali|mungfali",
+    tree_nut: "tree[ _-]nuts?|cashews?|almonds?|walnuts?|kaju|badam",
+    dairy: "dairy|milk|lactose|doodh|dudh",
     soy: "soy|soya",
-    egg: "eggs?",
+    egg: "eggs?|anda|ande",
     gluten: "gluten|wheat",
-    shellfish: "shellfish|prawns?|crab",
+    shellfish: "shellfish|prawns?|crabs?|shrimp",
   })) {
     if (
       new RegExp(
@@ -81,21 +81,28 @@ function restrictions(t: string, old: Constraints): Constraints {
           pattern +
           ")\\b|\\b(" +
           pattern +
-          ")[ -](free|allergy|nahi)",
+          ")[ -](free|allergy|nahi|nahin|mat|ke bina|se allergy)",
       ).test(t)
     )
       exclude.add(a);
   }
-  if (/\b(no nuts|nut free|nut allergy)\b/.test(t)) {
+  if (
+    /\b(?:(?:no|avoid|without|allergic to|bina) nuts?|nuts?[ -](?:free|allergy|nahi))\b/.test(
+      t,
+    )
+  ) {
     exclude.add("peanut");
     exclude.add("tree_nut");
   }
   const money = t.match(
-    /(under|below|within|budget(?: of)?|up to|max|less than|₹)\s*₹?\s*(\d+)(?!\d|\s*min)/,
+    /\b(under|below|within|budget(?: of)?|up to|max(?:imum)?|less than|at most|not more than)\s*(?:₹|rs\.?|inr)?\s*(\d+)(?!\d|\s*(?:min|minute))/,
   );
   const hindi = t.match(
-    /(\d+)\s*(?:rupees?|rs\.?|rupaye)?\s*(?:ke andar|se kam)/,
+    /(\d+)\s*(?:rupees?|rs\.?|rupaye|rupay)?\s*(ke andar|se kam|tak|ka budget)/,
   );
+  const rupees =
+    t.match(/(?:₹|\brs\.?|\binr)\s*(\d+)/)?.[1] ??
+    t.match(/(\d+)\s*(?:rupees?|rs\.?|rupaye|rupay)\b/)?.[1];
   const mins = t.match(/(\d+)\s*(?:minutes?|mins?)\b/);
   return {
     exclude: [...exclude],
@@ -106,8 +113,10 @@ function restrictions(t: string, old: Constraints): Constraints {
     limit: money
       ? Number(money[2]) - Number(/under|below|less/.test(money[1]))
       : hindi
-        ? Number(hindi[1]) - Number(t.includes("se kam"))
-        : old.limit,
+        ? Number(hindi[1]) - Number(hindi[2] === "se kam")
+        : rupees
+          ? Number(rupees)
+          : old.limit,
     minutes: mins ? Number(mins[1]) : old.minutes,
   };
 }
@@ -130,7 +139,12 @@ async function decide(
     .toLowerCase()
     .trim()
     .replace(/[,](?=\d{3})/g, "")
-    .replace(/biryanis|biriyani|briyani/g, "biryani");
+    .replace(/biryanis|biriyani|briyani/g, "biryani")
+    .replace(/\b(teekhi|teekhe|tikhi|tikhe)\b/g, "teekha")
+    .replace(/\b(meethi|meetha|mitha)\b/g, "sweet")
+    .replace(/\b(halka|halki)\b/g, "light")
+    .replace(/\b(kar do|kardo|karna)\b/g, "kar")
+    .replace(/\s+/g, " ");
   const pending = state.pending;
   delete state.pending;
   function propose(p: any, again = false) {
@@ -239,6 +253,18 @@ async function decide(
       text: "Cart cleared. Your saved profile still applies.",
     };
   }
+  // Check each new turn independently. An old exclusion must not mask an
+  // unsupported ingredient in the next request.
+  const newRules = restrictions(t, {});
+  if (
+    /\b(?:allerg\w*|without|avoid|exclude|bina|no)\b/.test(t) &&
+    !newRules.exclude?.length &&
+    !/\bno spice\b/.test(t)
+  ) {
+    return ask(
+      "Which listed allergen should I exclude? I can check peanut, tree nut, shellfish, dairy, soy, egg and gluten. I can’t verify other ingredients.",
+    );
+  }
   const constraints = restrictions(t, state.constraints ?? {});
   if ((constraints.minutes ?? 1) < 1 || (constraints.limit ?? 1) < 1)
     return refusal("I need a positive budget and delivery time to search.");
@@ -279,8 +305,13 @@ async function decide(
     return ask(
       "Which dish would you like to " + (swap ? "swap" : "change") + "?",
     );
-  const qty = t.match(
-    /(?:^|\bfor |\border |\bget |\badd |\bmake it |\bmake that |\bquantity )(\d+|one|two|three|four|five|ten|ek|do|teen)\b/,
+  // A leading price or delivery time is not a number of portions.
+  const quantityText = t.replace(
+    /\b\d+\s*(?:minutes?|mins?|rupees?|rs\.?|rupaye|rupay|ke andar|se kam|tak|ka budget)\b/g,
+    " ",
+  );
+  const qty = quantityText.match(
+    /(?:^|\bfor |\border |\bget (?:me )?|\bmujhe |\badd |\bmake it |\bmake that |\bquantity )(\d+|one|two|three|four|five|ten|ek|do|teen)\b/,
   )?.[1];
   let count = qty ? (numbers[qty] ?? Number(qty)) : 1;
   if (edit) {
@@ -293,6 +324,10 @@ async function decide(
           : t.startsWith("do kar")
             ? 2
             : count;
+    if (qty && count === 0 && !t.startsWith("remove"))
+      return ask(
+        "How many portions should I keep? Say ‘remove’ to delete the dish.",
+      );
     if (!qty && count === 1 && !t.startsWith("do kar"))
       return ask("How many portions would you like?");
     const projected = cart.total + (count - line.quantity) * line.unit_price;
@@ -323,15 +358,6 @@ async function decide(
   }
   if (!count || count > 100)
     return ask("How many portions between 1 and 100 would you like?");
-  if (
-    /allerg|without|\bno\b/.test(t) &&
-    !constraints.exclude?.length &&
-    !/no spice/.test(t)
-  )
-    return ask(
-      "Which ingredient should I exclude? I can check peanut, tree nut, shellfish, dairy, soy, egg and gluten.",
-    );
-
   const familiar = /usual|last order|same again/.test(t);
   let queryText = swap ? t.split(/\b(?:with|for|to)\b/).at(-1)! : t;
   if (swap && queryText === t) queryText = "";
@@ -344,6 +370,10 @@ async function decide(
     return ask(
       "I couldn’t find that restaurant. Which other restaurant would you like?",
     );
+  queryText = queryText.replace(
+    /\b(?:no|without|exclude|avoid|bina|allergic to)\s+(?:eggs?|prawns?)\b|\b(?:eggs?|prawns?)[ -](?:free|allergy|nahi|ke bina)\b/g,
+    " ",
+  );
   let query = ["chicken biryani", ...dishNames, ...aliases].find((n) =>
     new RegExp("\\b" + n + "s?\\b").test(queryText),
   );
@@ -359,7 +389,9 @@ async function decide(
     !swap &&
     !/not spicy|no spice/.test(t);
   const mild = /mild|light|not spicy|no spice/.test(t);
-  const cuisine = query ? undefined : classify(t.replace(/\bfood\b/g, ""));
+  const cuisine = query
+    ? undefined
+    : classify(queryText.replace(/\bfood\b/g, ""));
   if (
     /^(something nice|anything|something good|something tasty|surprise me|kuch acha|kuch accha)[.! ]*$/.test(
       t,

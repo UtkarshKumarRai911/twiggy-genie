@@ -554,3 +554,41 @@ test("Sharing also respects chat-only restrictions, even on a direct add", async
   assert.ok(m.dishes.every((d: any) => !d.allergens.includes("peanut")));
   await contribute(g, "D2103").expect(422);
 });
+test("Hinglish leading prices and times are limits, never portions", async () => {
+  for (const request of [
+    "300 rupaye ke andar kuch teekha, bina moongfali",
+    "30 minutes mein kuch teekhi veg dish, 300 tak",
+    "Mujhe ek teekha dosa 300 se kam",
+    "spicy vegetarian under Rs. 300, no groundnuts",
+  ]) {
+    const a = await customer({ allergens: [] });
+    const reply = await chat(a, request);
+    assert.equal(reply.kind, "preview", request);
+    assert.equal(reply.preview.items[0].quantity, 1);
+    assert.ok(reply.preview.total <= 300);
+    assert.equal((await chat(a, "do kar do", reply.approval)).kind, "refused");
+    assert.equal((await chat(a, "haan", reply.approval)).kind, "question");
+  }
+});
+test("A new unsupported exclusion cannot be masked by an older allergy", async () => {
+  const a = await fresh();
+  const p = await chat(a, "masala dosa without peanuts");
+  assert.equal(p.kind, "preview");
+  const q = await chat(a, "make it two without sesame");
+  assert.equal(q.kind, "question");
+  assert.ok(!q.trace.includes("add_to_cart"));
+  assert.equal((await chat(a, "yes", p.approval)).kind, "question");
+});
+test("Strict and inclusive rupee limits remain distinct, and no egg is not an egg request", async () => {
+  const a = await customer({ diet: "nonveg", allergens: [] });
+  assert.equal(
+    (await chat(a, "Mysore masala dosa under Rs 272")).kind,
+    "refused",
+  );
+  const p = await chat(a, "Mysore masala dosa within INR 272");
+  assert.equal(p.preview.total, 272);
+  const b = await customer({ diet: "nonveg", allergens: [] });
+  const r = await chat(b, "egg free spicy vegetarian food under 300");
+  assert.equal(r.kind, "preview");
+  assert.equal(r.preview.items[0].dish_id, "D2114");
+});
