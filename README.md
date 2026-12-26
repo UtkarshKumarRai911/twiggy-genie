@@ -1,10 +1,20 @@
 # Twiggy Genie
 
-[Open Genie](https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech/) · [Public MCP endpoint](https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech/mcp) · [Day 4 walkthrough](docs/day-04.md)
+[Open Genie](https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech/) · [Public MCP endpoint](https://br-ancient-frost-bigaqo3l-twiggy.compute.c-5.ap-southeast-1.aws.neon.tech/mcp) · [Walkthrough](docs/day-05.md) · [Group order demo](#try-a-group-order)
 
 Open the app as a guest without a password. Try “Spicy veg under ₹300” then expand the tool trace. The guest defaults are Bengaluru, vegetarian, ₹500 and no allergens. Change preferences before ordering. Sign up with your own test email and a 10+ character password to try “My usual” across logins. All ordering and delivery are simulated. The MCP URL requires POST and a bearer token.
 
 A food ordering assistant for India AI Open. The backend supports catalogue search, accounts, carts, simulated orders and eight MCP tools. See the [beginner walkthrough](docs/day-01.md).
+
+## Try a group order
+
+1. Open **Food preferences → Edit** in a fresh guest session. Choose Bengaluru, vegetarian, no peanut and a ₹1,800 test budget. Save, then type “Mysore masala dosa”. Leave the preview unconfirmed.
+2. In the cart, click **Start group order → Copy link**. Open the link in another private window or on another device. Pick a dish to add one portion. No host login is shared. Check the listed allergens yourself, since the invitation uses the host's restrictions.
+3. Wait about four seconds for the host cart to update. Click **Review order** to close the link and see the new total. Only the host can confirm. Try the old invitation again to see the rejection.
+
+The add-only link expires after 15 minutes. Keep it private. Anyone with it can add eligible dishes until expiry, revocation, an owner edit or a new preview. The server never expands a budget. A chat limit like “under ₹300” can leave no room to share. Clear the cart to reset those temporary limits before the demo.
+
+**Other quick demos.** Try “300 rupaye ke andar kuch teekha, bina moongfali”, then “do kar do” to check whether doubling still fits. Try ordering chicken on a vegetarian profile and click the alternative preview if one appears. The home screen offers a different quick request for breakfast, lunch, evening snacks, dinner and late-night orders in India. Every shortcut uses the regular chat and checkout flow.
 
 ## Try the first request
 
@@ -31,13 +41,13 @@ D2114 costs ₹272. The kitchen needs 12 minutes and travel adds 6 minutes at an
 | M4 and M5 | Chat, quantity edits, swaps, clarification, previews, profile checks and isolation of untrusted descriptions |
 | M6 | 40-case evaluator, checked-in evidence and failure analysis below |
 | G1–G3 | Streamed text and tool trace, first item of the last uncancelled order, pushed order status |
-| Bonus | Limited Hinglish, browser speech input and optional speech output. Microphone access and speech support depend on the device. Group orders and weather features are outside this build. |
+| Bonus | Shared group carts, time-of-day suggestions in IST, limited Hinglish, browser dictation and speech playback. Speech features depend on a compatible device and permissions. |
 
 [Architecture and trade-offs](ARCHITECTURE.md) · [Day 5 walkthrough](docs/day-05.md) · [Day 4 agent design](docs/day-04.md)
 
 ## Evidence and reproducibility
 
-37 automated tests passed with Node 24. The [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) supplies 120 restaurants, 3,000 dishes and 40 intent rows. The JSON keeps the original IDs. CSV duplicates are omitted. This is simulated commerce.
+45 automated tests passed with Node 24. The [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) supplies 120 restaurants, 3,000 dishes and 40 intent rows. The JSON keeps the original IDs. CSV duplicates are omitted. This is simulated commerce.
 
 ### Live results · 26 December 2026
 
@@ -48,11 +58,11 @@ D2114 costs ₹272. The kitchen needs 12 minutes and travel adds 6 minutes at an
 | Outcomes | 17 confirmed and verified receipts, 11 expected refusals, 7 clarifications, 5 unfulfilled |
 | Detected constraint violations | **0** across 40 scenarios |
 | Mean MCP tool calls per case | 3.88 |
-| Mean first turn / complete case | 781.40 ms / 1,468.58 ms |
-| Model use | 21 Groq responses with usage, 12 rate-limit fallbacks, 7 cases needing no inference |
-| Estimated model cost for reported usage | $0.00142522 total, 12 attempts unpriced |
+| Mean first turn / complete case | 763.85 ms / 1,455.55 ms |
+| Model use | 23 Groq responses with usage, 10 rate-limit fallbacks, 7 cases needing no inference |
+| Estimated model cost for reported usage | $0.00154650 total, 10 attempts unpriced |
 
-These results describe the supplied sample. They do not predict hidden-test performance. The public SDK smoke test also passed, including all five status transitions through DELIVERED.
+These results describe the supplied sample. They do not predict hidden-test performance. The SDK smoke test passed on the public endpoint, including all five order states through DELIVERED. The additional edge scenarios passed as well. The final UI update guarded the Cancel button during a refresh and preserved the server code used for these measurements.
 
 [Per-case release report](eval/results.json) · [Previous paced run](eval/before-retry.json) · [Evaluator](eval/run.mjs)
 
@@ -61,9 +71,10 @@ After `npm ci`, start a local simulation as described below. Run these commands 
 ```sh
 EVAL_OUT=eval/local.json npm run eval
 node eval/smoke.mjs
+node eval/edges.mjs
 ```
 
-For a hosted run, set `EVAL_BASE_URL` to the live origin in the MCP setup below before running either command. The default is `http://127.0.0.1:3000`. The evaluator writes to `eval/results.json` unless you override `EVAL_OUT`. Each run creates disposable users and simulated orders. Configured provider calls can use quota. The default delay is 2,500 ms between cases. Set `EVAL_DELAY_MS=0` for an unpaced local run. The separate smoke test uses the SDK over public HTTP, exercises all eight tools, checks cross-user rejection and replay protection, cancels one order and follows another to delivery over about two minutes.
+For a hosted run, set `EVAL_BASE_URL` to the live origin in the MCP setup below before running the checks. The default is `http://127.0.0.1:3000`. The evaluator writes to `eval/results.json` unless you override `EVAL_OUT`. Each run creates disposable users and simulated orders. Configured provider calls can use quota. The default delay is 2,500 ms between cases. Set `EVAL_DELAY_MS=0` for an unpaced local run. The separate smoke test uses the SDK over public HTTP, exercises all eight tools, checks cross-user rejection and replay protection, cancels one order and follows another to delivery over about two minutes. The supplemental edges script tests Hinglish, a new unsupported exclusion, group contributions racing each other and double approval with cancellation. It is scored separately from the supplied intents.
 
 **Scoring.** Each supplied row gets a fresh token and a ₹500 default budget unless specified. We send the original text to the streaming chat API, parse the tool events, then read the cart separately. The evaluator checks fixture tags, city, open state, prices, budget, exclusions, reported ETA where requested and matching previews. It also checks structured alternatives. A valid preview receives an explicit simulated yes, followed by a receipt comparison. Expected clarifications need one question and no mutation. Expected safe refusals count when they explain a restriction and leave the cart untouched. “Spicy” means level 4 or higher. “Light” uses a maximum spice level of 2 as a proxy. A dessert uses the Desserts category. A dinner or lunch excludes that category. The script exits unsuccessfully for observed violations or execution errors. Inspect the success count separately for unmet requests.
 
@@ -86,6 +97,8 @@ For a hosted run, set `EVAL_BASE_URL` to the live origin in the MCP setup below 
 26 Dec 2026 (IST) — OpenAI Codex diagnosed model availability, added inference reporting and validated hosted search tool calls in Hindi, English and Hinglish.
 
 26 Dec 2026 (IST) — OpenAI Codex implemented and ran the evaluation harness and live SDK smoke test, added conflict explanations, checked alternative dishes and retry behavior, updated the deployed function and prepared the documentation and walkthrough.
+
+26 Dec 2026 (IST) — OpenAI Codex implemented and tested shared carts, time-of-day suggestions, improved Hinglish parsing and stale-preview handling. It exercised the group flow in two browsers and fixed a cancellation timing issue exposed by a slow cart refresh.
 
 ## Web app and deployment
 

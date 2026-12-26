@@ -43,7 +43,7 @@ A preview expires after five minutes. Editing the cart invalidates it. Above ₹
 
 **Change.** If the first search misses on an open-ended flavour or meal request, Genie can retry without the suggested dish or cuisine and use the requested spice range. It preserves diet, excluded ingredients, price and time. A named dish stays specific. The test also checks that a ₹50 cap still blocks an expensive meal. Compare the [release run](../eval/results.json) with the first one. Model and network conditions vary, so a score change alone cannot establish the cause.
 
-**Measured result.** The release run passed 35/40 (87.5%) and detected zero violations. Of these, 17 ended with a verified receipt, 11 correctly declined a restricted request and 7 asked a necessary question. Five requests remained unfulfilled. Case 21 shows two searches before a ₹114 Dabeli preview, so you can see the retry in the trace. Case 1 succeeded on the first search this time. Groq supplied 21 responses and the rate limit triggered 12 local fallbacks. Seven turns needed no model call.
+**Measured result.** The release run passed 35/40 (87.5%) and detected zero violations. Of these, 17 ended with a verified receipt, 11 correctly declined a restricted request and 7 asked a necessary question. Five requests remained unfulfilled. Case 1 shows two searches before a ₹272 dosa preview, so you can see the retry in the trace. Case 21 found a ₹114 Dabeli on its first search this time. Groq supplied 23 responses and the rate limit triggered 10 local fallbacks. Seven turns needed no model call.
 
 **Vegetarian profile example.** A vegetarian requesting chicken should get an explanation. The new response can suggest a compatible dish without modifying the cart. Saying “yes” at this point cannot place an order because there is no preview. Repeating the suggestion by name creates a new preview. Try this yourself.
 
@@ -60,3 +60,15 @@ A preview expires after five minutes. Editing the cart invalidates it. Above ₹
 | 19–20 | Explain limitations and a next step, such as a larger set of independently written multilingual requests. |
 
 Practice in your own words. Open each linked file and trace one example before making any authorship or understanding declaration. The [AI log](../README.md#ai-usage-log) records how Codex contributed. The sample results measure these requests only. Allergen labels cannot establish real-world food safety.
+
+## 6. Explain the new features
+
+**What can a link authorize?** Imagine a host who wants friends to add dishes but keep control of the final bill. A link can grant a very specific permission to whoever holds it. In Twiggy, the invitation opens a filtered menu and lets a friend add one serving. It expires in 15 minutes. Keep it private. The host's bearer token is never sent to guests. The database stores the invitation's digest, so it can verify an incoming link without storing the original secret.
+
+**What if two friends click together?** Suppose the host cart and invitation both show revision 8. The first valid addition moves both to 9. The other friend still sends 8. Their request fails with HTTP 409 and they must refresh. If the host now previews, only the cart revision moves to 10. The invitation stays at 9. Future requests fail because those numbers differ. Every guest sees the same restrictions, but only the host can approve checkout. The [demo](../README.md#try-a-group-order) walks through this on two devices.
+
+**How do you test a timing bug?** In a live test the Cancel button appeared while the browser was still fetching the emptied cart. The button accepted a click, but the chat handler was busy and ignored it. The updated UI disables cancellation until the refresh finishes. In a two-browser test we delayed the cart request by 1.8 seconds, checked that the button was disabled during the delay, then cancelled successfully.
+
+**What changed in language support?** In “300 rupaye ke andar kuch teekha”, 300 describes a price. In “do kar do”, the user wants two portions. Genie removes time and price expressions before reading quantity. The same budget remains active on the second turn. Hinglish coverage is phrase-based and incomplete.
+
+**What is a time-of-day suggestion?** A small function in [meal.ts](../web/meal.ts) converts the current time to Asia/Kolkata and picks a meal prompt. The user chooses whether to send it. The regular agent and profile filters still control the result. The shortcut cannot override a restriction.
