@@ -201,8 +201,11 @@ function App() {
         })
           .then((r) =>
             events(r, (_, v) => {
+              if (controller.signal.aborted) return;
               terminal = ["CANCELLED", "DELIVERED"].includes(v);
-              H(v);
+              H((last) =>
+                ["CANCELLED", "DELIVERED"].includes(last) ? last : v,
+              );
             }),
           )
           .catch(() => {});
@@ -352,7 +355,11 @@ function App() {
   const tracking = status && (
     <div className="tracking">
       <Clock3 size={16} /> Order · {status.toLowerCase().replaceAll("_", " ")}
-      {active && <button onClick={() => send("Cancel order")}>Cancel</button>}
+      {active && (
+        <button disabled={sending} onClick={() => send("Cancel order")}>
+          Cancel
+        </button>
+      )}
     </div>
   );
   return (
@@ -419,6 +426,7 @@ function App() {
                 </div>
                 <div className="suggest">
                   <button
+                    disabled={sending}
                     onClick={() => send("Find something vegetarian under ₹250")}
                   >
                     <IndianRupee />
