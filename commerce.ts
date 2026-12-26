@@ -38,7 +38,7 @@ export function menu(id: string, p: Profile) {
 }
 
 type Cart = Record<string, number>;
-function price(cart: Cart, p: Profile) {
+export function price(cart: Cart, p: Profile) {
   let total = 0,
     eta = 0,
     restaurant_id = "";

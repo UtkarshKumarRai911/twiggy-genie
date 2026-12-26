@@ -1,3 +1,4 @@
+import { guestRoutes, hostRoutes } from "./groups.ts";
 import { genie } from "./genie.ts";
 import { mcp } from "./mcp.ts";
 import { commerce, CommerceError } from "./commerce.ts";
@@ -129,6 +130,7 @@ export function createApp(db: Database) {
     }
     res.json(await issue(user.id));
   });
+  guestRoutes(app, db);
   app.use(["/api", "/mcp"], async (req, res, next) => {
     const token = /^Bearer ([a-f0-9]{64})$/i.exec(
       req.get("authorization") ?? "",
@@ -151,6 +153,7 @@ export function createApp(db: Database) {
     res.locals.hash = digest(token);
     next();
   });
+  hostRoutes(app, db);
   app.all("/mcp", mcp(db));
   app.get("/api/profile", (_req, res) => res.json(res.locals.user));
   app.put("/api/profile", async (req, res) => {

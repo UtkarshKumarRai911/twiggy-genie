@@ -451,3 +451,106 @@ test("Repeating the alternative by name keeps the portion and still requires app
   assert.ok(p.preview.total < 250);
   assert.ok(!p.trace.includes("place_order"));
 });
+async function inviteHost(budget = 1200) {
+  const a = await customer({ budget });
+  await api
+    .post("/api/cart")
+    .set("Authorization", a)
+    .send({ dish_id: "D2114", quantity: 1 })
+    .expect(200);
+  const before = (
+    await api.post("/api/orders/preview").set("Authorization", a).expect(200)
+  ).body;
+  const { body: g } = await api
+    .post("/api/groups")
+    .set("Authorization", a)
+    .send({ expected_revision: before.revision })
+    .expect(200);
+  return { a, before, g };
+}
+const guestMenu = (invite: string) =>
+  api.post("/api/invite/menu").send({ invite });
+const contribute = (g: any, dish_id = "D2101") =>
+  api
+    .post("/api/invite/add")
+    .send({ invite: g.invite, expected_revision: g.revision, dish_id });
+test("Sharing revokes old consent, exposes no personal data and checks the host budget and diet", async () => {
+  const { a, before, g } = await inviteHost(600);
+  await api
+    .post("/api/orders")
+    .set("Authorization", a)
+    .send({ confirmation_id: before.confirmation_id })
+    .expect(409);
+  await read("Bearer " + g.invite).expect(401);
+  const { body: menu } = await guestMenu(g.invite).expect(200);
+  assert.deepEqual(Object.keys(menu).sort(), [
+    "dishes",
+    "restaurant",
+    "revision",
+  ]);
+  assert.ok(menu.dishes.length);
+  for (const id of ["D2103", "D2121", "D2102", "D0001"])
+    await contribute(g, id).expect(422);
+  const { body: changed } = await contribute(g).expect(200);
+  assert.equal(changed.dishes.length, 0);
+  await contribute({ ...g, ...changed }).expect(422);
+  const review = await chat(a, "Review cart");
+  assert.equal(review.preview.total, 544);
+  await guestMenu(g.invite).expect(410);
+  assert.equal((await chat(a, "yes", review.approval)).kind, "placed");
+});
+test("Two friends adding against one revision cannot double-add, and revocation closes the link", async () => {
+  const { a, g } = await inviteHost();
+  const results = await Promise.all([contribute(g), contribute(g)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  const { body: cart } = await api
+    .get("/api/cart")
+    .set("Authorization", a)
+    .expect(200);
+  assert.equal(cart.total, 544);
+  await api
+    .delete("/api/groups")
+    .set("Authorization", a)
+    .send({ expected_revision: cart.revision })
+    .expect(200);
+  await guestMenu(g.invite).expect(410);
+  await contribute(g).expect(410);
+});
+test("Replacing, expiring or changing the host profile retires the invitation", async () => {
+  const { a, g } = await inviteHost();
+  const { body: g2 } = await api
+    .post("/api/groups")
+    .set("Authorization", a)
+    .send({ expected_revision: g.revision })
+    .expect(200);
+  await guestMenu(g.invite).expect(410);
+  await db.query("UPDATE cart_shares SET expires_at=now() WHERE owner_id=$1", [
+    (await read(a)).body.id,
+  ]);
+  await contribute(g2).expect(410);
+  const { body: g3 } = await api
+    .post("/api/groups")
+    .set("Authorization", a)
+    .send({ expected_revision: g2.revision })
+    .expect(200);
+  await api
+    .put("/api/profile")
+    .set("Authorization", a)
+    .send(profile)
+    .expect(200);
+  await guestMenu(g3.invite).expect(410);
+});
+test("Sharing also respects chat-only restrictions, even on a direct add", async () => {
+  const a = await customer({ allergens: [], budget: 2500 });
+  const p = await chat(a, "Mysore Masala Dosa, no peanuts");
+  assert.equal(p.kind, "preview");
+  const { body: c } = await api.get("/api/cart").set("Authorization", a);
+  const { body: g } = await api
+    .post("/api/groups")
+    .set("Authorization", a)
+    .send({ expected_revision: c.revision })
+    .expect(200);
+  const { body: m } = await guestMenu(g.invite).expect(200);
+  assert.ok(m.dishes.every((d: any) => !d.allergens.includes("peanut")));
+  await contribute(g, "D2103").expect(422);
+});

@@ -29,3 +29,12 @@ CREATE INDEX IF NOT EXISTS orders_owner ON orders(user_id,placed_at DESC);
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS genie jsonb NOT NULL DEFAULT '{}',
  ADD COLUMN IF NOT EXISTS turn_id uuid,
  ADD COLUMN IF NOT EXISTS busy_until timestamptz;
+
+-- A single revocable invitation per host. Only a digest of the link is stored.
+CREATE TABLE IF NOT EXISTS cart_shares (
+  owner_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  key_hash text UNIQUE NOT NULL,
+  revision bigint NOT NULL,
+  restrictions jsonb NOT NULL,
+  expires_at timestamptz NOT NULL
+);
